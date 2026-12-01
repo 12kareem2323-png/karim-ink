@@ -28,7 +28,8 @@ public partial class App : Application
         }
         if (e.Args.Contains("--safe-graphics")) RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
         var arguments = e.Args.Where(argument => argument != "--safe-graphics").ToArray();
-        bool checking = arguments.FirstOrDefault() == "--self-test";
+        bool launchOnly = arguments.FirstOrDefault() == "--launch-check";
+        bool checking = launchOnly || arguments.FirstOrDefault() == "--self-test";
         if(checking)TestDataDirectory=Path.Combine(Path.GetTempPath(),"Karim-Windows-SelfTest-"+Guid.NewGuid().ToString("N"));
         WindowsTheme.Load();
         var user = WindowsIdentity.GetCurrent().User?.Value ?? Environment.UserName;
@@ -48,15 +49,20 @@ public partial class App : Application
         if (checking)
         {
             int exitCode = 0;
-            try { await WindowsSelfTest.RunAsync(window, arguments.ElementAtOrDefault(1)); }
+            try
+            {
+                if (!launchOnly) await WindowsSelfTest.RunAsync(window, arguments.ElementAtOrDefault(1));
+                else await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            }
             catch (Exception error) { Console.Error.WriteLine(error); exitCode = 1; }
             finally
             {
-                Console.Error.WriteLine("Self-test finished. Releasing native resources.");
-                window.FinishVerification();
-                Console.Error.WriteLine("Self-test resources released. Closing the application.");
-                Shutdown(exitCode);
-                Console.Error.WriteLine("Shutdown returned.");
+                if (launchOnly) window.Close();
+                else
+                {
+                    window.FinishVerification();
+                    Shutdown(exitCode);
+                }
             }
             return;
         }
@@ -77,5 +83,13 @@ public partial class App : Application
             catch (IOException) { await Task.Delay(200,_stop.Token); }
         }
     }
-    protected override void OnExit(ExitEventArgs e) { _stop.Cancel(); _instance?.Dispose(); base.OnExit(e); }
+    protected override void OnExit(ExitEventArgs e)
+    {
+        if (TestDataDirectory is not null) Console.Error.WriteLine("Application exit started.");
+        _stop.Cancel();
+        _instance?.Dispose();
+        MathRecognitionService.Shared.Dispose();
+        base.OnExit(e);
+        if (TestDataDirectory is not null) Console.Error.WriteLine($"Application exit returned {e.ApplicationExitCode}.");
+    }
 }

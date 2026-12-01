@@ -47,6 +47,11 @@ jobs:
         run: |
           $started = Get-Date
           $app = Join-Path $env:RUNNER_TEMP 'payload/Velin.exe'
+          $launchStderr = Join-Path $env:RUNNER_TEMP 'velin-launch-stderr.txt'
+          $launch = Start-Process $app -ArgumentList '--launch-check' -WorkingDirectory (Split-Path $app) -RedirectStandardError $launchStderr -PassThru
+          if (!$launch.WaitForExit(20000)) { Stop-Process -Id $launch.Id; throw 'Opening and closing Velin timed out.' }
+          Write-Output "Open and close exit code: $($launch.ExitCode)."
+          if ((Get-Item $launchStderr).Length -gt 0) { Get-Content $launchStderr }
           $receipts = Join-Path $env:RUNNER_TEMP 'velin-runtime-checks'
           $stderr = Join-Path $env:RUNNER_TEMP 'velin-runtime-stderr.txt'
           $process = Start-Process $app -ArgumentList '--self-test', ('"' + $receipts + '"') -WorkingDirectory (Split-Path $app) -RedirectStandardError $stderr -PassThru
@@ -62,9 +67,20 @@ jobs:
             $file = Join-Path $receipts $name
             if (Test-Path $file) { Write-Output $name; Get-Content $file -Raw }
           }
-          if ($process.ExitCode -ne 0 -or !$result.passed -or $result.architecture -ne 'X64') {
+          if ($launch.ExitCode -ne 0 -or $process.ExitCode -ne 0 -or !$result.passed -or $result.architecture -ne 'X64') {
             Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=$started; ID=1000,1001,1026} -ErrorAction SilentlyContinue |
               Where-Object { $_.Message -match 'Velin\.exe' } | Select-Object -First 3 | Format-List TimeCreated, Id, ProviderName, Message
+            $debugger = "C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe"
+            if (Test-Path $debugger) {
+              $env:_NT_SYMBOL_PATH = 'srv*https://msdl.microsoft.com/download/symbols'
+              $debugLog = Join-Path $env:RUNNER_TEMP 'velin-native-stack.txt'
+              $debugOutput = Join-Path $env:RUNNER_TEMP 'velin-debug-checks'
+              $filter = 'sxe -c ".exr -1; kp; q" 0xc000000d; g; q'
+              $diagnosis = Start-Process $debugger -ArgumentList '-G', '-c', ('"' + $filter.Replace('"', '"') + '"'),
+                ('"' + $app + '"'), '--self-test', ('"' + $debugOutput + '"') -RedirectStandardOutput $debugLog -PassThru
+              if (!$diagnosis.WaitForExit(90000)) { Stop-Process -Id $diagnosis.Id }
+              Get-Content $debugLog -Tail 60
+            }
             throw 'Velin Windows x64 runtime check failed.'
           }
       - name: Create the ZIP and checksum
