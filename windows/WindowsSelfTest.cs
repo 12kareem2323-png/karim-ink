@@ -40,6 +40,7 @@ internal static class WindowsSelfTest
         await Check("thinkpad-compact-layout-and-angle-snap", () => WindowsDeliveryChecks.CompactAsync(window, output, Capture));
         await Check("pdf-whiteboard-stacked-pages", () => WindowsDeliveryChecks.WhiteboardPdfAsync(output));
         await Check("recording-replay-editable-board-and-mp4", () => WindowsDeliveryChecks.ReplayAsync(window, output));
+        await Check("recorded-video-audio-track", () => WindowsDeliveryChecks.AudioMuxAsync(output));
         WindowsDeliveryChecks.WritePerformance(window, output);
         var passed=checks.All(x=>JsonSerializer.SerializeToElement(x).GetProperty("passed").GetBoolean());var report=new{passed,date=DateTimeOffset.Now,version=ReleaseSupport.Version,os=Environment.OSVersion.ToString(),architecture=System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString(),osArchitecture=System.Runtime.InteropServices.RuntimeInformation.OSArchitecture.ToString(),sessionId=System.Diagnostics.Process.GetCurrentProcess().SessionId,renderingTier=RenderCapability.Tier>>16,nativeWindowsRuntime=true,physicalTabletTested=false,liveOpenAIOrCraftTested=false,visualInspectionRequired=true,checks};File.WriteAllText(Path.Combine(output,"windows-runtime-results.json"),JsonSerializer.Serialize(report,new JsonSerializerOptions{WriteIndented=true}));if(!passed)throw new Exception("Some native Windows checks failed. See "+output);
     }

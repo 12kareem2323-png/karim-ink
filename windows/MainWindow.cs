@@ -102,6 +102,13 @@ public sealed partial class MainWindow : Window
         foreach(var owned in OwnedWindows.Cast<Window>().ToArray()){owned.Close();if(owned.IsVisible)return;}
         if(await SaveBeforeLeavingAsync()){profiles.SaveProfile(Session,activeDevice);profiles.Flush();closing=true;WindowsTheme.Changed -= RefreshAppearance;Store.Dispose();Close();}
     }
+    internal void FinishVerification()
+    {
+        closing = true;
+        WindowsTheme.Changed -= RefreshAppearance;
+        Store.Dispose();
+    }
+
     public async Task OpenArgumentAsync(string path)
     {
         try{if(Uri.TryCreate(path,UriKind.Absolute,out var uri)&&uri.Scheme=="karimboard"){var idText=uri.Host=="board"?uri.AbsolutePath.Trim('/'):uri.Host;if(!Guid.TryParse(idText,out var id))throw new InvalidDataException("This drawing link has no valid board identifier.");var b=Store.Boards.FirstOrDefault(x=>x.Id==id)??throw new FileNotFoundException("This drawing is not saved on this computer. Import its .engboard file first.");await OpenBoardAsync(b);return;}

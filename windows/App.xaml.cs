@@ -36,7 +36,14 @@ public partial class App : Application
         if (arguments.Length > 0 && !checking) await window.OpenArgumentAsync(arguments[0]);
         if (checking)
         {
-            try { await WindowsSelfTest.RunAsync(window,arguments.ElementAtOrDefault(1)); Shutdown(0); } catch (Exception ex) { Console.Error.WriteLine(ex); Shutdown(1); }
+            int exitCode = 0;
+            try { await WindowsSelfTest.RunAsync(window, arguments.ElementAtOrDefault(1)); }
+            catch (Exception error) { Console.Error.WriteLine(error); exitCode = 1; }
+            finally
+            {
+                window.FinishVerification();
+                Shutdown(exitCode);
+            }
             return;
         }
         _ = ListenAsync(window);

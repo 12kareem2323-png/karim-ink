@@ -2,7 +2,7 @@ name: Velin Windows x64
 
 on:
   push:
-    branches: [velin/windows-x64]
+    branches: [velin/windows-x64, 'velin/deliver-windows-v*']
     tags: ['velin-windows-v*']
     paths: ['windows/**', '.github/workflows/velin-windows.yml']
   pull_request:
@@ -47,13 +47,20 @@ jobs:
         run: |
           $app = Join-Path $env:RUNNER_TEMP 'payload/Velin.exe'
           $receipts = Join-Path $env:RUNNER_TEMP 'velin-runtime-checks'
-          $process = Start-Process $app -ArgumentList '--self-test', ('"' + $receipts + '"') -WorkingDirectory (Split-Path $app) -PassThru
+          $stderr = Join-Path $env:RUNNER_TEMP 'velin-runtime-stderr.txt'
+          $process = Start-Process $app -ArgumentList '--self-test', ('"' + $receipts + '"') -WorkingDirectory (Split-Path $app) -RedirectStandardError $stderr -PassThru
           if (!$process.WaitForExit(170000)) {
             Stop-Process -Id $process.Id
             throw 'Velin did not finish its runtime check.'
           }
           $result = Get-Content (Join-Path $receipts 'windows-runtime-results.json') -Raw | ConvertFrom-Json
           $result.checks | Format-Table -AutoSize
+          Write-Output "Exit code: $($process.ExitCode). Report passed: $($result.passed). Architecture: $($result.architecture)."
+          if ((Get-Item $stderr).Length -gt 0) { Get-Content $stderr }
+          foreach ($name in @('performance.json', 'recording-performance.json', 'shape-fit-timing.json')) {
+            $file = Join-Path $receipts $name
+            if (Test-Path $file) { Write-Output $name; Get-Content $file -Raw }
+          }
           if ($process.ExitCode -ne 0 -or !$result.passed -or $result.architecture -ne 'X64') {
             throw 'Velin Windows x64 runtime check failed.'
           }
@@ -69,6 +76,23 @@ jobs:
           path: ${{ runner.temp }}/release/
           if-no-files-found: error
           compression-level: 0
+
+      - name: Upload synthetic verification evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: Velin-Windows-Verification
+          path: |
+            ${{ runner.temp }}/velin-runtime-checks/windows-runtime-results.json
+            ${{ runner.temp }}/velin-runtime-checks/*performance.json
+            ${{ runner.temp }}/velin-runtime-checks/shape-fit-timing.json
+            ${{ runner.temp }}/velin-runtime-checks/compact-drawing.png
+            ${{ runner.temp }}/velin-runtime-checks/drawing-light.png
+            ${{ runner.temp }}/velin-runtime-checks/drawing-dark.png
+            ${{ runner.temp }}/velin-runtime-checks/pdf-whiteboard.png
+            ${{ runner.temp }}/velin-runtime-checks/velin-replay-test.mp4
+            ${{ runner.temp }}/velin-runtime-checks/velin-replay-test.velinreplay
+          if-no-files-found: ignore
 
   draft-release:
     name: Stage a tagged Windows release
@@ -96,3 +120,55 @@ jobs:
           release_args=(--draft --verify-tag --title "Velin $version for Windows x64")
           if [[ "$version" == *-test.* ]]; then release_args+=(--prerelease); fi
           gh release create "$GITHUB_REF_NAME" "release/Velin-$version-Windows-x64.zip" release/SHA256SUMS.txt "${release_args[@]}" --notes "Portable Windows x64 build. Extract the whole ZIP and open Velin.exe. See the bundled README for requirements and update instructions."
+
+  deliver-preview:
+    name: Publish the checked Windows preview
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/velin/deliver-windows-v')
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: Velin-Windows-x64
+          path: release
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: Velin-Windows-Verification
+          path: verification
+      - name: Publish the portable ZIP and verification sample
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#velin/deliver-windows-v}"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-test\.[1-9][0-9]*$ ]]
+          tag="velin-windows-v$version"
+          archive="Velin-$version-Windows-x64.zip"
+          test -f "release/$archive"
+          (cd release && sha256sum -c SHA256SUMS.txt)
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo 'The release already exists. Its assets were preserved.'
+            exit 0
+          fi
+          cp verification/compact-drawing.png release/Velin-Compact-Layout.png
+          cp verification/velin-replay-test.mp4 release/Velin-Recording-Demo.mp4
+          cp verification/windows-runtime-results.json release/Velin-Windows-Checks.json
+          cp verification/performance.json release/Velin-Runner-Performance.json
+          cat > release-notes.md <<'NOTES'
+          Made by Karim Eldamaty. Extract the full ZIP on a Windows 11 x64 PC and open **Velin.exe**.
+
+          - Mac-style glass controls, a compact layout for scaled laptop screens, and Windows Ink tablet input.
+          - Pens, colours, notebook paper, rulers, protractors, angle snapping and CPU-based offline ink tools.
+          - Annotate original PDFs or place selected pages on a whiteboard. Save a Velin replay, 720p MP4 and optional microphone audio.
+
+          This unsigned preview passed the bundled app checks on a hosted x64 Windows runner. The attached screenshot and video use synthetic drawings. Tablet hardware, integrated graphics and presentation software need a test on the target laptop.
+          NOTES
+          gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease \
+            --title "Velin $version for Windows x64" --notes-file release-notes.md \
+            "release/$archive" release/SHA256SUMS.txt release/Velin-Compact-Layout.png \
+            release/Velin-Recording-Demo.mp4 release/Velin-Windows-Checks.json release/Velin-Runner-Performance.json
+          gh release edit "$tag" --draft=false

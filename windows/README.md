@@ -22,7 +22,7 @@ If an offline recognition tool reports a missing native runtime DLL, use Microso
 - **Record** captures the canvas. Choose microphone audio when you want narration. Stop to save an editable Velin replay, an MP4 where Windows media encoding is available, and a separate WAV when you recorded a microphone. Open the replay to watch or make an editable copy of its last page.
 - Windows Ink uses the pressure, tilt and buttons exposed by tablet drivers. XP-Pen, Huion, Wacom, Xencelabs and other brands use that same input route. Pen-specific behaviour depends on the installed driver.
 
-For a black canvas or graphics-driver launch issue, close Velin and start the extracted app with \`Velin.exe --safe-graphics\`.
+For a black canvas or graphics-driver launch issue, close Velin and start the extracted app with `Velin.exe --safe-graphics`.
 
 ## Files and updates
 
