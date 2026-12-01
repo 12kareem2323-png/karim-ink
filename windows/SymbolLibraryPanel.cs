@@ -62,7 +62,7 @@ public sealed class SymbolLibraryPanel : Grid
         VirtualizingPanel.SetScrollUnit(list, ScrollUnit.Pixel);
         ScrollViewer.SetCanContentScroll(list, true);
         var rowStyle = new Style(typeof(ListBoxItem));
-        rowStyle.Setters.Add(new Setter(HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch));
+        rowStyle.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch));
         rowStyle.Setters.Add(new Setter(FocusableProperty, false));
         rowStyle.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(0)));
         var template = new ControlTemplate(typeof(ListBoxItem)) { VisualTree = new FrameworkElementFactory(typeof(ContentPresenter)) };

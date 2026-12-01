@@ -12,12 +12,17 @@ If an offline recognition tool reports a missing native runtime DLL, use Microso
 
 ## Draw and annotate
 
-- Ten pen types with colour and pressure settings, Windows Ink tablet input, undo/redo, editable copy and paste, sixteen paper patterns, and drawing tools for shapes and millimetre dimensions.
+- Ten pen types with colour and pressure settings, Windows Ink tablet input, undo/redo, editable copy and paste, sixteen paper patterns, and drawing tools for shapes and millimetre dimensions. The **Guides** menu includes rulers, triangles and a protractor.
 - Light, dark and system appearance, floating glass toolbars, and a solid fallback for Windows high contrast, disabled transparency and software rendering.
 - The Mac build 116 ink model runs locally. Use **Ink assist** to pick **Hold to snap**, **Snap on release**, or **Shape snapping off**. Ctrl+Z after a snap restores the freehand ink. Lines stay unselected after drawing.
 - Open a PDF using **PDF** or Ctrl+O. Use **PDF** for page thumbnails, page navigation, source text search and current/range/all export. Ctrl+F opens PDF text search. Search and copy need selectable source text. PDF export preserves the original page contents and adds a high-resolution raster annotation layer. Keep the editable page in Velin to revise your notes.
 - Browse maths and engineering symbols, open the formula and 3D sketch workbenches, and use the local handwriting and single-symbol recognition tools. The optional local assistant uses Ollama. The optional cloud assistant uses your OpenAI API key.
-- Windows Ink uses the pressure, tilt and buttons exposed by tablet drivers. Wacom, Xencelabs and other brands use that same input route. Pen-specific behaviour depends on the installed driver.
+- **PDF → Place PDF pages on a whiteboard** stacks selected pages with room to write around them. On a notebook, use **Paper** to extend the page down or right.
+- **Ink assist → Line angle increments** sets 15°, 30°, 45° or 90° snapping. The bundled ink, text and single-symbol tools work offline on the CPU.
+- **Record** captures the canvas. Choose microphone audio when you want narration. Stop to save an editable Velin replay, an MP4 where Windows media encoding is available, and a separate WAV when you recorded a microphone. Open the replay to watch or make an editable copy of its last page.
+- Windows Ink uses the pressure, tilt and buttons exposed by tablet drivers. XP-Pen, Huion, Wacom, Xencelabs and other brands use that same input route. Pen-specific behaviour depends on the installed driver.
+
+For a black canvas or graphics-driver launch issue, close Velin and start the extracted app with \`Velin.exe --safe-graphics\`.
 
 ## Files and updates
 
