@@ -41,8 +41,11 @@ public partial class App : Application
             catch (Exception error) { Console.Error.WriteLine(error); exitCode = 1; }
             finally
             {
+                Console.Error.WriteLine("Self-test finished. Releasing native resources.");
                 window.FinishVerification();
+                Console.Error.WriteLine("Self-test resources released. Closing the application.");
                 Shutdown(exitCode);
+                Console.Error.WriteLine("Shutdown returned.");
             }
             return;
         }

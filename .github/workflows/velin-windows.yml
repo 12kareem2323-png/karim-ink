@@ -45,6 +45,7 @@ jobs:
       - name: Run the x64 executable with a temporary drawing library
         shell: pwsh
         run: |
+          $started = Get-Date
           $app = Join-Path $env:RUNNER_TEMP 'payload/Velin.exe'
           $receipts = Join-Path $env:RUNNER_TEMP 'velin-runtime-checks'
           $stderr = Join-Path $env:RUNNER_TEMP 'velin-runtime-stderr.txt'
@@ -62,6 +63,8 @@ jobs:
             if (Test-Path $file) { Write-Output $name; Get-Content $file -Raw }
           }
           if ($process.ExitCode -ne 0 -or !$result.passed -or $result.architecture -ne 'X64') {
+            Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=$started; ID=1000,1001,1026} -ErrorAction SilentlyContinue |
+              Where-Object { $_.Message -match 'Velin\.exe' } | Select-Object -First 3 | Format-List TimeCreated, Id, ProviderName, Message
             throw 'Velin Windows x64 runtime check failed.'
           }
       - name: Create the ZIP and checksum
