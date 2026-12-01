@@ -39,10 +39,8 @@ jobs:
         shell: pwsh
         run: |
           $project = 'windows/KarimEldamatyWindows.csproj'
-          dotnet restore $project --runtime win-x64 --force-evaluate
+          dotnet restore $project --runtime win-x64 --locked-mode
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Write-Output "Restored dependency lock"
-          Get-Content windows/packages.lock.json -Raw
           dotnet publish $project --configuration Release --runtime win-x64 --no-restore --self-contained true -p:ContinuousIntegrationBuild=true --output "$env:RUNNER_TEMP/payload"
       - name: Run the x64 executable with a temporary drawing library
         shell: pwsh
@@ -72,18 +70,6 @@ jobs:
           if ($launch.ExitCode -ne 0 -or $process.ExitCode -ne 0 -or !$result.passed -or $result.architecture -ne 'X64') {
             Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=$started; ID=1000,1001,1026} -ErrorAction SilentlyContinue |
               Where-Object { $_.Message -match 'Velin\.exe' } | Select-Object -First 3 | Format-List TimeCreated, Id, ProviderName, Message
-            $debugger = "C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe"
-            if (Test-Path $debugger) {
-              $env:_NT_SYMBOL_PATH = 'srv*https://msdl.microsoft.com/download/symbols'
-              $debugLog = Join-Path $env:RUNNER_TEMP 'velin-native-stack.txt'
-              $debugOutput = Join-Path $env:RUNNER_TEMP 'velin-debug-checks'
-              $commands = Join-Path $env:RUNNER_TEMP 'velin-debug-commands.txt'
-              'sxe -c ".exr -1; .ecxr; kp; q" 0xc000000d', 'g', 'q' | Set-Content $commands
-              $diagnosis = Start-Process $debugger -ArgumentList '-G', '-cf', ('"' + $commands + '"'),
-                ('"' + $app + '"'), '--self-test', ('"' + $debugOutput + '"') -RedirectStandardOutput $debugLog -PassThru
-              if (!$diagnosis.WaitForExit(90000)) { Stop-Process -Id $diagnosis.Id }
-              Get-Content $debugLog -Tail 110
-            }
             throw 'Velin Windows x64 runtime check failed.'
           }
       - name: Create the ZIP and checksum
@@ -145,7 +131,7 @@ jobs:
 
   deliver-preview:
     name: Publish the checked Windows preview
-    if: ${{ false }} # Hold the public release while generating the PDFium dependency lock
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/velin/deliver-windows-v')
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 8

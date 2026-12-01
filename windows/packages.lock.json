@@ -2,6 +2,12 @@
   "version": 1,
   "dependencies": {
     "net10.0-windows10.0.19041": {
+      "bblanchon.PDFium.Win32": {
+        "type": "Direct",
+        "requested": "[160.0.8193, 160.0.8193]",
+        "resolved": "160.0.8193",
+        "contentHash": "X/PKlgXjlaOaQ0et8WSfAAXmj+21tCHP1c2MHAZkLJBTd7iyLx+NCd7bgfZhKWZXqZR8HOp6Ao9+MuKexziPZQ=="
+      },
       "Microsoft.ML.OnnxRuntime": {
         "type": "Direct",
         "requested": "[1.23.2, )",
@@ -60,6 +66,12 @@
       }
     },
     "net10.0-windows10.0.19041/win-x64": {
+      "bblanchon.PDFium.Win32": {
+        "type": "Direct",
+        "requested": "[160.0.8193, 160.0.8193]",
+        "resolved": "160.0.8193",
+        "contentHash": "X/PKlgXjlaOaQ0et8WSfAAXmj+21tCHP1c2MHAZkLJBTd7iyLx+NCd7bgfZhKWZXqZR8HOp6Ao9+MuKexziPZQ=="
+      },
       "Microsoft.ML.OnnxRuntime": {
         "type": "Direct",
         "requested": "[1.23.2, )",

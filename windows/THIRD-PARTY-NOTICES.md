@@ -1,6 +1,6 @@
 # Bundled components
 
-SketchGlide is made by Karim Eldamaty. Original source code, artwork and symbol catalogue are available under this project’s MIT licence. The Windows package also contains these dependencies and retains their licence notices:
+Velin is made by Karim Eldamaty. Original source code, artwork and symbol catalogue are available under this project’s MIT licence. The Windows package also contains these dependencies and retains their licence notices.
 
 - Microsoft .NET / WPF 10.0.12: MIT licence and third-party notices in `Resources/Licenses`. [Microsoft source](https://github.com/dotnet/wpf).
 - ONNX Runtime 1.23.2: MIT licence in `Resources/Licenses/LICENSE-ONNXRuntime.txt`. [Microsoft source](https://github.com/microsoft/onnxruntime).
@@ -15,5 +15,6 @@ The package has not been signed with a commercial publisher certificate. Native 
 
 ## PDF page tools
 
+- [PDFium 160.0.8193](https://github.com/bblanchon/pdfium-binaries/releases/tag/chromium%2F8193), BSD 3-Clause and included third-party licences in `Resources/Licenses/PDFium`.
 - [PDFsharp 6.2.4](https://github.com/empira/PDFsharp/tree/v6.2.4), MIT, copyright empira Software GmbH. The packaged licence is `Resources/Licenses/PDFsharp-6.2.4-MIT.txt`.
 - [PdfPig 0.1.16](https://github.com/UglyToad/PdfPig/tree/a7bb35662bbbf405efddad50aedc9bcdcf515afc), Apache-2.0. The packaged licence and attribution files are `Resources/Licenses/PdfPig-0.1.16-Apache-2.0.txt` and `Resources/Licenses/PdfPig-0.1.16-NOTICES.txt`.
