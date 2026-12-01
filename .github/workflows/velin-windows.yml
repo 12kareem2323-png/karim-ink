@@ -75,11 +75,12 @@ jobs:
               $env:_NT_SYMBOL_PATH = 'srv*https://msdl.microsoft.com/download/symbols'
               $debugLog = Join-Path $env:RUNNER_TEMP 'velin-native-stack.txt'
               $debugOutput = Join-Path $env:RUNNER_TEMP 'velin-debug-checks'
-              $filter = 'sxe -c ".exr -1; kp; q" 0xc000000d; g; q'
-              $diagnosis = Start-Process $debugger -ArgumentList '-G', '-c', ('"' + $filter.Replace('"', '"') + '"'),
+              $commands = Join-Path $env:RUNNER_TEMP 'velin-debug-commands.txt'
+              'sxe -c ".exr -1; .ecxr; kp; q" 0xc000000d', 'g', 'q' | Set-Content $commands
+              $diagnosis = Start-Process $debugger -ArgumentList '-G', '-cf', ('"' + $commands + '"'),
                 ('"' + $app + '"'), '--self-test', ('"' + $debugOutput + '"') -RedirectStandardOutput $debugLog -PassThru
               if (!$diagnosis.WaitForExit(90000)) { Stop-Process -Id $diagnosis.Id }
-              Get-Content $debugLog -Tail 60
+              Get-Content $debugLog -Tail 110
             }
             throw 'Velin Windows x64 runtime check failed.'
           }

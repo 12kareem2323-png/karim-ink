@@ -32,7 +32,7 @@ public sealed partial class MainWindow : Window
     private AssistantPanel? assistant;
     private NotesPanel? notes;
     private UIElement? toolsPanel, symbolsPanel;
-    private bool editing, switching, closing, constructing, loadingLibrary;
+    private bool editing, switching, closing, closePending, constructing, loadingLibrary;
     private int savedRevision = -1, pageLimit = 24;
     private Task<bool>? saving;
     private string panel = "";
@@ -95,18 +95,34 @@ public sealed partial class MainWindow : Window
         catch(Exception ex){completion.TrySetResult(false);UI.Error(this,ex);return false;}
         finally{root.IsEnabled=true;saving=null;}
     }
-    private async void OnClosing(object? sender,CancelEventArgs e)
+    private async void OnClosing(object? sender, CancelEventArgs args)
     {
-        if(closing)return;e.Cancel=true;
-        if (!await FinishRecordingBeforeLeavingAsync()) return;
-        foreach(var owned in OwnedWindows.Cast<Window>().ToArray()){owned.Close();if(owned.IsVisible)return;}
-        if(await SaveBeforeLeavingAsync()){profiles.SaveProfile(Session,activeDevice);profiles.Flush();closing=true;WindowsTheme.Changed -= RefreshAppearance;Store.Dispose();Close();}
-    }
-    internal void FinishVerification()
-    {
-        closing = true;
-        WindowsTheme.Changed -= RefreshAppearance;
-        Store.Dispose();
+        if (closing) return;
+        args.Cancel = true;
+        if (closePending) return;
+        closePending = true;
+        try
+        {
+            // Closing can complete synchronously when the library is visible. Defer
+            // the second Close until WPF exits the original Closing event.
+            await System.Windows.Threading.Dispatcher.Yield(DispatcherPriority.Normal);
+            if (!await FinishRecordingBeforeLeavingAsync()) return;
+            foreach (var owned in OwnedWindows.Cast<Window>().ToArray())
+            {
+                owned.Close();
+                if (owned.IsVisible) return;
+            }
+            if (!await SaveBeforeLeavingAsync()) return;
+            profiles.SaveProfile(Session, activeDevice);
+            profiles.Flush();
+            searchDelay.Stop();
+            WindowsTheme.Changed -= RefreshAppearance;
+            Store.Dispose();
+            closing = true;
+            Close();
+        }
+        catch (Exception error) { UI.Error(this, error); }
+        finally { closePending = false; }
     }
 
     public async Task OpenArgumentAsync(string path)

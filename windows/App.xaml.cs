@@ -12,6 +12,7 @@ public partial class App : Application
     private Mutex? _instance;
     private CancellationTokenSource _stop = new();
     private string _pipeName = "";
+    private int verificationExitCode;
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -57,12 +58,8 @@ public partial class App : Application
             catch (Exception error) { Console.Error.WriteLine(error); exitCode = 1; }
             finally
             {
-                if (launchOnly) window.Close();
-                else
-                {
-                    window.FinishVerification();
-                    Shutdown(exitCode);
-                }
+                verificationExitCode = exitCode;
+                window.Close();
             }
             return;
         }
@@ -85,11 +82,10 @@ public partial class App : Application
     }
     protected override void OnExit(ExitEventArgs e)
     {
-        if (TestDataDirectory is not null) Console.Error.WriteLine("Application exit started.");
+        if (TestDataDirectory is not null) e.ApplicationExitCode = verificationExitCode;
         _stop.Cancel();
         _instance?.Dispose();
         MathRecognitionService.Shared.Dispose();
         base.OnExit(e);
-        if (TestDataDirectory is not null) Console.Error.WriteLine($"Application exit returned {e.ApplicationExitCode}.");
     }
 }
