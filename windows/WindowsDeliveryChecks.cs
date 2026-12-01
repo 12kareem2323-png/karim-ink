@@ -80,11 +80,9 @@ internal static class WindowsDeliveryChecks
             if (replay.Index.HasAudio || replay.Index.FrameTimesMs.Length < 2 ||
                 !replay.ReadBoard().Elements.Any(e => e.Text == "The next step"))
                 throw new InvalidOperationException("The replay did not retain the frames and editable drawing.");
-            if (saved.Video is null || !replay.HasVideo)
-                throw new InvalidOperationException("The Windows MP4 encoder did not create an export.");
-            var file = await Windows.Storage.StorageFile.GetFileFromPathAsync(saved.Video);
-            var properties = await file.Properties.GetVideoPropertiesAsync();
-            if (properties.Width != 1280 || properties.Height != 720 || properties.Duration.TotalMilliseconds < 500)
+            if (saved.Video is null || !replay.HasVideo || saved.VideoInfo is not { } properties)
+                throw new InvalidOperationException(saved.VideoError ?? "The Windows MP4 encoder did not create an export.");
+            if (properties.Width != 1280 || properties.Height != 720 || properties.DurationMs < 500)
                 throw new InvalidOperationException("The video is missing its 720p format or playback duration.");
             var after = Process.GetCurrentProcess().TotalProcessorTime;
             File.WriteAllText(Path.Combine(output, "recording-performance.json"), JsonSerializer.Serialize(new
@@ -122,10 +120,8 @@ internal static class WindowsDeliveryChecks
                 for (int sample = 0; sample < samples; sample++)
                     writer.Write((short)(Math.Sin(sample * (2 * Math.PI * 440 / rate)) * 1200));
             }
-            await ReplayVideo.EncodeAsync(folder, replay.Index with { HasAudio = true });
-            var file = await Windows.Storage.StorageFile.GetFileFromPathAsync(Path.Combine(folder, ReplayProject.VideoName));
-            var clip = await Windows.Media.Editing.MediaClip.CreateFromFileAsync(file);
-            if (clip.EmbeddedAudioTracks.Count != 1)
+            var video = await ReplayEncoderProcess.EncodeAsync(folder, replay.Index with { HasAudio = true });
+            if (video.AudioTracks != 1)
                 throw new InvalidOperationException("The recorded MP4 did not preserve its WAV audio track.");
         }
         finally { Directory.Delete(folder, recursive: true); }

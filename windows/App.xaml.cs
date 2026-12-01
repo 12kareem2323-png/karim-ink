@@ -15,6 +15,17 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (e.Args is ["--encode-replay", var encodingDirectory])
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            try
+            {
+                await ReplayEncoderProcess.RunAsync(encodingDirectory);
+                Shutdown(0);
+            }
+            catch (Exception error) { Console.Error.WriteLine(error.Message); Shutdown(1); }
+            return;
+        }
         if (e.Args.Contains("--safe-graphics")) RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
         var arguments = e.Args.Where(argument => argument != "--safe-graphics").ToArray();
         bool checking = arguments.FirstOrDefault() == "--self-test";

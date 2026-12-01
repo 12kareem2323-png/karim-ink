@@ -46,12 +46,10 @@ public static class WindowsTheme
         catch (Exception error) when (error is IOException or JsonException or UnauthorizedAccessException) { }
         Apply();
         SystemParameters.StaticPropertyChanged += OnSystemChanged;
-        RenderCapability.TierChanged += OnRenderingChanged;
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
         Application.Current.Exit += (_, _) =>
         {
             SystemParameters.StaticPropertyChanged -= OnSystemChanged;
-            RenderCapability.TierChanged -= OnRenderingChanged;
             SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
         };
         // Keep the native caption, resize border, Snap Layouts and taskbar behaviour.
@@ -62,7 +60,6 @@ public static class WindowsTheme
     private static string NormalizeMaterial(string? mode) => mode is "Frosted" or "Solid" ? mode : "Balanced";
     private static void OnUserPreferenceChanged(object sender, UserPreferenceChangedEventArgs args) => QueueApply();
     private static void OnSystemChanged(object? sender, PropertyChangedEventArgs args) => QueueApply();
-    private static void OnRenderingChanged(object? sender, EventArgs args) => QueueApply();
     private static void QueueApply()
     {
         var dispatcher = Application.Current?.Dispatcher;

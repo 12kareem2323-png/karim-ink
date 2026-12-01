@@ -106,7 +106,7 @@ internal sealed class ReplayProject : IDisposable
         archive.GetEntry(name) is { Length: > 0 } entry && entry.Length <= maximum ? entry :
             throw new InvalidDataException($"Missing or invalid replay item: {name}.");
 
-    private static void Validate(ReplayIndex index)
+    internal static void Validate(ReplayIndex index)
     {
         if (index.Version != 1 || index.Width < 2 || index.Width > 1280 || index.Height < 2 ||
             index.Height > 720 || index.Width % 2 != 0 || index.Height % 2 != 0 || index.DurationMs is < 1 or > MaximumDurationMs ||

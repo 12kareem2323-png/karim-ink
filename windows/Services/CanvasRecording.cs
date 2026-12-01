@@ -62,7 +62,7 @@ internal sealed class CanvasRecording
         }
     }
 
-    internal async Task<(string? Video, string? Audio)> StopAsync(string destination, Board board)
+    internal async Task<(string? Video, string? Audio, ReplayEncoderProcess.Result? VideoInfo, string? VideoError)> StopAsync(string destination, Board board)
     {
         timer.Stop();
         clock.Stop();
@@ -74,15 +74,16 @@ internal sealed class CanvasRecording
         if (captureError is not null && frameTimes.Count == 0) throw captureError;
         var index = new ReplayIndex(1, Width, Height, duration, frameTimes.ToArray(), 0, audio);
 
-        string? exportedVideo = null, exportedAudio = null;
+        string? exportedVideo = null, exportedAudio = null, videoError = null;
+        ReplayEncoderProcess.Result? videoInfo = null;
         var videoPath = Path.Combine(directory, ReplayProject.VideoName);
         var audioPath = Path.Combine(directory, ReplayProject.AudioName);
         try
         {
-            try { await ReplayVideo.EncodeAsync(directory, index); }
+            try { videoInfo = await ReplayEncoderProcess.EncodeAsync(directory, index); }
             catch (Exception error) when (error is IOException or InvalidOperationException or System.Runtime.InteropServices.COMException or NotSupportedException)
             {
-                // The original replay and any microphone track are still usable.
+                videoError = error.Message;
             }
             var document = await Task.Run(() => BoardCodec.SerializeBytes(board));
             await Task.Run(() => ReplayProject.Save(destination, directory, index, document));
@@ -90,7 +91,7 @@ internal sealed class CanvasRecording
             // Sidecars are convenience copies. Keep existing files and use a free filename.
             if (File.Exists(videoPath)) exportedVideo = await CopySidecarAsync(videoPath, destination, ".mp4");
             if (audio) exportedAudio = await CopySidecarAsync(audioPath, destination, ".wav");
-            return (exportedVideo, exportedAudio);
+            return (exportedVideo, exportedAudio, videoInfo, videoError);
         }
         finally { DeleteTemporaryFiles(); }
     }
