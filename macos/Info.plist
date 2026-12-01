@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Record your narration with a Velin lesson when you choose to use the microphone.</string>
 	<key>CFBundleName</key>
 	<string>SketchGlide</string>
 	<key>CFBundleDisplayName</key>
@@ -101,7 +103,5 @@
 	<string>https://karim-ink.stonyvale1.chatgpt.site</string>
 	<key>KarimDistributionStatus</key>
 	<string>Unnotarized Test release</string>
-	<key>KarimPayPalURL</key>
-	<string>https://paypal.me/KEldamaty</string>
 </dict>
 </plist>

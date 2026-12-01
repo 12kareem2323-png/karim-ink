@@ -7,12 +7,6 @@ enum ReleaseSupport {
     static var build: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "2" }
     static var repository: URL? { validatedURL("KarimRepositoryURL", hosts: ["github.com"]) }
     static var website: URL? { validatedURL("KarimWebsiteURL", hosts: nil) }
-    static var donationLinks: [(String, URL)] {
-        [("Buy Me a Coffee", "KarimBuyMeACoffeeURL", ["buymeacoffee.com", "www.buymeacoffee.com"]),
-         ("Ko-fi", "KarimKoFiURL", ["ko-fi.com", "www.ko-fi.com"]),
-         ("PayPal", "KarimPayPalURL", ["paypal.me", "www.paypal.me", "paypal.com", "www.paypal.com"])]
-            .compactMap { name, key, hosts in validatedURL(key, hosts: hosts).map { (name, $0) } }
-    }
     static func validatedURL(_ key: String, hosts: [String]?) -> URL? {
         guard let value=Bundle.main.object(forInfoDictionaryKey:key) as? String,
               let components=URLComponents(string:value), components.scheme == "https", let host=components.host?.lowercased(),
@@ -67,14 +61,6 @@ struct ReleaseSupportView: View {
                 }
                 if !status.isEmpty { Text(status).font(.caption).foregroundStyle(.secondary) }
                 Divider()
-                Text("Support development").font(.headline)
-                Text("Donations are optional and do not unlock app features. Payments happen on the provider’s website; the app never receives your card details.").font(.callout).foregroundStyle(.secondary)
-                if ReleaseSupport.donationLinks.isEmpty {
-                    Text("Support links are configured by the project publisher.").font(.caption).foregroundStyle(.secondary)
-                } else {
-                    HStack { ForEach(ReleaseSupport.donationLinks,id:\.0) { name,url in Link(name,destination:url) } }
-                }
-                if let website=ReleaseSupport.website { Link("Project website and latest support options",destination:website) }
                 if let repository=ReleaseSupport.repository { Link("Downloads, release notes and known issues",destination:repository) }
                 Text("Security concerns: use the repository’s private vulnerability report if enabled. Keep sensitive drawings and credentials out of public feedback.").font(.caption).foregroundStyle(.secondary)
             }.padding(22)

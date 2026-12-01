@@ -12,6 +12,8 @@ struct DrawingWorkspace: View {
     @State private var showHelp = false
     @State private var showTablet = false
     @StateObject private var quickKeys = QuickKeysBridge()
+    @StateObject private var recorder = MacCanvasRecorder()
+    @State private var replay: ReplaySelection?
     @StateObject private var handwriting = AutoHandwritingCoordinator()
     @AppStorage("engineeringboard.handwriting.autoReview") private var automaticHandwriting = true
     private let shapes: [DrawTool] = [.line, .arrow, .rectangle, .ellipse, .triangle, .arc, .dimension]
@@ -22,7 +24,7 @@ struct DrawingWorkspace: View {
             HStack(spacing: 0) {
                 VStack(spacing: 0) {
                     ZStack(alignment: .top) {
-                        BoardCanvas(session: session)
+                        BoardCanvas(session: session, recorder: recorder)
                         drawingToolbar.padding(.top, 12).padding(.horizontal, 16)
                     }
                     .background(Color(nsColor: .windowBackgroundColor))
@@ -73,7 +75,26 @@ struct DrawingWorkspace: View {
             if enabled { handwriting.schedule(session: session, isInputActive: { session.isInputActive }) }
             else { handwriting.stop() }
         }
-        .onDisappear { quickKeys.stop(); handwriting.stop() }
+        .onDisappear {
+            quickKeys.stop()
+            handwriting.stop()
+            Task { await recorder.stop() }
+        }
+        .onChange(of: recorder.status) { _, message in if let message { session.status = message } }
+        .onChange(of: recorder.error) { _, message in
+            if let message { session.error = message; recorder.error = nil }
+        }
+        .sheet(item: $replay) { selected in
+            MacReplayPreview(url: selected.url) { imported in
+                var copy = imported
+                copy.id = UUID()
+                copy.title += " · recording copy"
+                copy.created = Date()
+                copy.modified = Date()
+                if store.save(copy) { workspace.open(copy, store: store) }
+                else { session.error = "Could not save the editable replay drawing." }
+            }
+        }
         .alert("Drawing", isPresented: Binding(get: { session.error != nil }, set: { if !$0 { session.error = nil } })) {
             Button("OK") { session.error = nil }
         } message: { Text(session.error ?? "") }
@@ -110,6 +131,7 @@ struct DrawingWorkspace: View {
             Divider().frame(height: 21).padding(.horizontal, 2)
             ThemeToggle(appearance: appearance)
             utilityMenu
+            recordingMenu
             exportMenu
             Button {
                 if workspace.showServices { workspace.showServices = false }
@@ -139,6 +161,28 @@ struct DrawingWorkspace: View {
             Button("Help and keyboard shortcuts…", systemImage: "questionmark.circle") { showHelp = true }
         } label: { Image(systemName: "ellipsis").frame(width: 26, height: 30) }
             .menuStyle(.borderlessButton).fixedSize().help("Study tools, tablet settings and help").accessibilityLabel("More drawing commands")
+    }
+
+    private var recordingMenu: some View {
+        Group {
+            if recorder.active {
+                Button(recorder.label) { Task { await recorder.stop() } }
+                    .buttonStyle(.borderless).foregroundStyle(.red)
+                    .accessibilityLabel("Stop and save recording")
+            } else if recorder.saving {
+                ProgressView().controlSize(.small).accessibilityLabel("Saving recording")
+            } else {
+                Menu {
+                    Button("Record canvas") { Task { await recorder.start(withAudio: false) } }
+                    Button("Record canvas and microphone") { Task { await recorder.start(withAudio: true) } }
+                    Button("Open a recording…") {
+                        if let url = recorder.chooseReplay() { replay = ReplaySelection(url: url) }
+                    }
+                } label: { Label("Record", systemImage: "record.circle").font(.system(size: 11, weight: .medium)) }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+            }
+        }
     }
 
     private var exportMenu: some View {

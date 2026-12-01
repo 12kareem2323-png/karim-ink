@@ -18,9 +18,25 @@ enum TabletCoalescingScope {
     }
 }
 
+struct CanvasRecordingFrameKey: Equatable {
+    var board: UUID
+    var revision: Int
+    var size: CGSize
+    var camera: CGPoint
+    var zoom: Double
+    var preview: DrawingElement?
+    var showRuler: Bool
+    var showProtractor: Bool
+}
+
 struct BoardCanvas: NSViewRepresentable {
     @ObservedObject var session: DrawingSession
-    func makeNSView(context: Context) -> EngineeringCanvasView { EngineeringCanvasView(session: session) }
+    var recorder: MacCanvasRecorder? = nil
+    func makeNSView(context: Context) -> EngineeringCanvasView {
+        let view = EngineeringCanvasView(session: session)
+        recorder?.attach(view)
+        return view
+    }
     func updateNSView(_ view: EngineeringCanvasView, context: Context) { view.update(session: session) }
 }
 
@@ -222,8 +238,37 @@ final class EngineeringCanvasView: NSView {
         }
     }
 
+    var recordingFrameKey: CanvasRecordingFrameKey {
+        CanvasRecordingFrameKey(board: session.board.id, revision: session.revision, size: bounds.size,
+            camera: session.cameraOffset, zoom: session.zoom, preview: previewElement,
+            showRuler: session.showRuler, showProtractor: session.showProtractor)
+    }
+
+    func recordingFrame() -> CGImage? {
+        let width = 1280, height = 720
+        guard bounds.width > 0, bounds.height > 0,
+              let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+        context.setFillColor(NSColor.white.cgColor)
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        let scale = min(CGFloat(width) / bounds.width, CGFloat(height) / bounds.height)
+        context.translateBy(x: (CGFloat(width) - bounds.width * scale) / 2,
+                            y: (CGFloat(height) + bounds.height * scale) / 2)
+        context.scaleBy(x: scale, y: -scale)
+        context.clip(to: CGRect(origin: .zero, size: bounds.size))
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
+        drawCanvas(context, includeMetalPreview: false)
+        return context.makeImage()
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
+        drawCanvas(context, includeMetalPreview: metalInk.available)
+    }
+
+    private func drawCanvas(_ context: CGContext, includeMetalPreview: Bool) {
         context.saveGState(); context.scaleBy(x: session.zoom, y: session.zoom)
         context.translateBy(x: -session.cameraOffset.x, y: -session.cameraOffset.y)
         var displayBoard = session.board
@@ -235,7 +280,7 @@ final class EngineeringCanvasView: NSView {
         let world = visibleWorldRect
         drawWorldBackground(world, context: context)
         refreshSpatialIndex()
-        let highlighting = previewElement?.kind == .stroke && previewElement?.pen == .highlighter && metalInk.available
+        let highlighting = previewElement?.kind == .stroke && previewElement?.pen == .highlighter && includeMetalPreview
         let transient = previewElements != nil || !erasingIDs.isEmpty || activeSymbolID != nil
         if !transient {
             // Match the display density. AppKit may interleave snapshot and layer
@@ -263,7 +308,7 @@ final class EngineeringCanvasView: NSView {
             let phase = min(1, (Date.timeIntervalSinceReferenceDate - animationStart) / 1.5)
             DiagramRenderer.draw(definition: definition, in: rect, context: context, color: BoardRenderer.visibleColor(element.color, board: displayBoard), phase: phase)
         }
-        if let previewElement, previewElement.kind != .stroke || !metalInk.available {
+        if let previewElement, previewElement.kind != .stroke || !includeMetalPreview {
             BoardRenderer.draw(element: previewElement, on: displayBoard, context: context)
         }
         if session.tool == .select || session.tool == .lasso { drawSelection(displayBoard, context: context) }
