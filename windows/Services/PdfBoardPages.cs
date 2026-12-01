@@ -1,7 +1,4 @@
 using System.Windows;
-using Windows.Data.Pdf;
-using Windows.Storage;
-using Windows.Storage.Streams;
 
 namespace KarimEldamatyWindows;
 
@@ -9,14 +6,9 @@ internal static class PdfBoardPages
 {
     internal const int MaximumPages = 24;
 
-    internal static async Task<PdfDocument> OpenAsync(string path)
-    {
-        if (new FileInfo(path).Length > 100L * 1024 * 1024)
-            throw new InvalidDataException("Choose a PDF under 100 MB.");
-        return await PdfDocument.LoadFromFileAsync(await StorageFile.GetFileFromPathAsync(Path.GetFullPath(path)));
-    }
+    internal static Task<PdfRasterDocument> OpenAsync(string path) => PdfRasterDocument.OpenAsync(path, 100L * 1024 * 1024);
 
-    internal static async Task<List<DrawingElement>> RenderAsync(PdfDocument pdf, IReadOnlyList<int> pages, Point origin)
+    internal static async Task<List<DrawingElement>> RenderAsync(PdfRasterDocument pdf, IReadOnlyList<int> pages, Point origin)
     {
         if (pages.Count == 0 || pages.Count > MaximumPages)
             throw new ArgumentException($"Choose 1 to {MaximumPages} pages at a time.");
@@ -28,36 +20,18 @@ internal static class PdfBoardPages
         long total = 0;
         foreach (var number in pages)
         {
-            using var page = pdf.GetPage((uint)(number - 1));
-            double ratio = page.Size.Width / page.Size.Height;
-            if (!double.IsFinite(ratio) || ratio <= 0)
-                throw new InvalidDataException("The PDF has an invalid page size.");
-
-            const double pixelLimit = 1800;
-            const double targetWidth = 900;
-            double height = targetWidth / ratio;
-            double pageScale = Math.Min(1, 30000 / height);
-            double displayWidth = targetWidth * pageScale;
-            double displayHeight = height * pageScale;
-            var options = new PdfPageRenderOptions();
-            if (ratio >= 1) options.DestinationWidth = (uint)pixelLimit;
-            else options.DestinationHeight = (uint)pixelLimit;
-
-            using var rendered = new InMemoryRandomAccessStream();
-            await page.RenderToStreamAsync(rendered, options);
-            total += (long)rendered.Size;
-            if (rendered.Size == 0 || rendered.Size > 24L * 1024 * 1024 || total > 72L * 1024 * 1024)
+            var page = await pdf.RenderAsync(number, 1800);
+            double scale = Math.Min(900 / page.Width, 30000 / page.Height);
+            double displayWidth = page.Width * scale;
+            double displayHeight = page.Height * scale;
+            total += page.Bytes.LongLength;
+            if (total > 72L * 1024 * 1024)
                 throw new InvalidDataException("The selected pages are too large. Choose a smaller range.");
-            using var reader = new DataReader(rendered.GetInputStreamAt(0));
-            var length = (uint)rendered.Size;
-            if (await reader.LoadAsync(length) != length) throw new IOException("A PDF page did not finish rendering.");
-            var bytes = new byte[length];
-            reader.ReadBytes(bytes);
             elements.Add(new DrawingElement
             {
                 Kind = "image",
                 Points = [new(origin.X, y), new(origin.X + displayWidth, y + displayHeight)],
-                ImageData = bytes,
+                ImageData = page.Bytes,
                 Locked = true
             });
             y += displayHeight + 216;

@@ -4,9 +4,6 @@ using System.Windows.Media.Imaging;
 using PdfSharp.Drawing;
 using PdfSharp.Pdf.IO;
 using UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor;
-using Windows.Data.Pdf;
-using Windows.Storage;
-using Windows.Storage.Streams;
 
 namespace KarimEldamatyWindows;
 
@@ -75,7 +72,7 @@ internal sealed class PdfBook(BoardStore store)
         if (number < 1 || number > sheet.Count) throw new ArgumentOutOfRangeException(nameof(number));
         if (Find(sheet, number) is { } existing) return existing;
         var document = await OpenAsync(Original(sheet));
-        var (png, width, height) = await RenderAsync(document, number, 1800);
+        var (png, width, height) = await document.RenderAsync(number, 1800);
         var image = new DrawingElement
         {
             Kind = "image", Locked = true, Text = sheet.Name, ImageData = png,
@@ -96,34 +93,12 @@ internal sealed class PdfBook(BoardStore store)
         return await store.SaveAsync(board) ? board : throw new IOException(store.Error ?? "The page could not be saved.");
     }
 
-    public static async Task<PdfDocument> OpenAsync(string path) =>
-        await PdfDocument.LoadFromFileAsync(await StorageFile.GetFileFromPathAsync(path));
+    public static Task<PdfRasterDocument> OpenAsync(string path) => PdfRasterDocument.OpenAsync(path);
 
-    public static async Task<BitmapSource> ThumbnailAsync(PdfDocument document, int number)
+    public static async Task<BitmapSource> ThumbnailAsync(PdfRasterDocument document, int number)
     {
-        var (bytes, _, _) = await RenderAsync(document, number, 220);
-        return BoardRenderer.DecodeImage(bytes);
-    }
-
-    private static async Task<(byte[] Bytes, double Width, double Height)> RenderAsync(
-        PdfDocument document, int number, uint longestEdge)
-    {
-        using var page = document.GetPage((uint)number - 1);
-        var size = page.Size;
-        if (!double.IsFinite(size.Width + size.Height) || Math.Min(size.Width, size.Height) < 1 ||
-            Math.Max(size.Width, size.Height) > 30000)
-            throw new InvalidDataException("The PDF page has unsupported dimensions.");
-        using var stream = new InMemoryRandomAccessStream();
-        var options = new PdfPageRenderOptions();
-        if (size.Width >= size.Height) options.DestinationWidth = longestEdge;
-        else options.DestinationHeight = longestEdge;
-        await page.RenderToStreamAsync(stream, options);
-        if (stream.Size is 0 or > 24 * 1024 * 1024) throw new InvalidDataException("The PDF page could not be rendered.");
-        using var reader = new DataReader(stream.GetInputStreamAt(0));
-        if (await reader.LoadAsync((uint)stream.Size) != stream.Size) throw new EndOfStreamException();
-        var bytes = new byte[(int)stream.Size];
-        reader.ReadBytes(bytes);
-        return (bytes, size.Width, size.Height);
+        var page = await document.RenderAsync(number, 220);
+        return BoardRenderer.DecodeImage(page.Bytes);
     }
 
     public static Task<string> ReadTextAsync(string path, int number, CancellationToken cancellation) =>

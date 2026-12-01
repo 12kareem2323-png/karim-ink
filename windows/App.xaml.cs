@@ -86,6 +86,7 @@ public partial class App : Application
         _stop.Cancel();
         _instance?.Dispose();
         MathRecognitionService.Shared.Dispose();
+        PdfRasterDocument.Shutdown();
         base.OnExit(e);
     }
 }

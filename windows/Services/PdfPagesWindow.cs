@@ -2,7 +2,6 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
-using Windows.Data.Pdf;
 
 namespace KarimEldamatyWindows;
 
@@ -23,7 +22,7 @@ internal sealed class PdfPagesWindow : Window
         IsReadOnly = true, TextWrapping = TextWrapping.Wrap, AcceptsReturn = true,
         VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MinHeight = 135
     };
-    private PdfDocument? document;
+    private PdfRasterDocument? document;
     private int pageFirst;
     private int thumbnailRequest;
     private int textRequest;

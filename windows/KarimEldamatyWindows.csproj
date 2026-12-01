@@ -26,6 +26,7 @@
   <ItemGroup>
     <RuntimeHostConfigurationOption Include="Switch.System.Windows.Input.Stylus.EnablePointerSupport" Value="true" />
     <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.23.2" />
+    <PackageReference Include="bblanchon.PDFium.Win32" Version="[160.0.8193]" />
     <PackageReference Include="PDFsharp" Version="6.2.4" />
     <PackageReference Include="PdfPig" Version="0.1.16" />
     <PackageReference Include="Tesseract" Version="5.2.0" />
