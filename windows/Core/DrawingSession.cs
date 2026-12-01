@@ -12,6 +12,7 @@ public class DrawingSession
     public HashSet<Guid> SelectedIds { get; set; } = [];
     public string? PendingSymbolId { get; set; }
     public bool Snap { get; set; }
+    public int LineSnapDegrees { get; set; }
     public InkShapeMode ShapeMode { get; set; } = InkShapeMode.Hold;
     public bool LearnedInkSmoothing { get; set; } = true;
     public int Revision { get; private set; }

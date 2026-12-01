@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
 using System.Security.Cryptography;
 namespace KarimEldamatyWindows;
+
+internal sealed record ArchivedDrawing(string Path, Board Board);
 public sealed class BoardStore : IDisposable
 {
     public string DirectoryPath { get; }
@@ -73,6 +75,56 @@ public sealed class BoardStore : IDisposable
         try { var path = ExistingPath(board.Id); var archive = Path.Combine(DirectoryPath,"Archive","Deleted"); Directory.CreateDirectory(archive); if(File.Exists(path)) File.Move(path,Path.Combine(archive,board.Id+"-"+DateTime.UtcNow.ToString("yyyyMMddHHmmssfff")+".engboard")); fingerprints.Remove(board.Id); OnContext(()=> {var old = Boards.FirstOrDefault(x=>x.Id == board.Id); if(old is not null)Boards.Remove(old); Changed?.Invoke();}); return true; }
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) {Error=ex.Message;return false;} finally {gate.Release();}
     }
+    internal Task<(IReadOnlyList<ArchivedDrawing> Notes, string? Error)> ReadArchiveAsync() =>
+        Task.Run<(IReadOnlyList<ArchivedDrawing>, string?)>(() =>
+        {
+            var root = Path.Combine(DirectoryPath, "Archive");
+            if (!Directory.Exists(root)) return ([], null);
+            var notes = new List<ArchivedDrawing>();
+            string? error = null;
+            try
+            {
+                var files = Directory.EnumerateFiles(root, "*.engboard");
+                var deleted = Path.Combine(root, "Deleted");
+                if (Directory.Exists(deleted)) files = files.Concat(Directory.EnumerateFiles(deleted, "*.engboard"));
+                foreach (var path in files)
+                {
+                    try { notes.Add(new(path, BoardCodec.Read(path))); }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+                    { error = "Some archived notes could not be read."; }
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            { error = "The archive folder could not be read."; }
+            return (notes.OrderByDescending(item => item.Board.Modified).ToArray(), error);
+        });
+
+    internal async Task<bool> RestoreAsync(ArchivedDrawing archived)
+    {
+        await FlushAsync();
+        await gate.WaitAsync();
+        try
+        {
+            var board = archived.Board;
+            if (File.Exists(ExistingPath(board.Id)))
+                throw new IOException("A note with the same identifier already exists. Export the archived file and import a copy to keep both.");
+            var destination = PathFor(board.Id);
+            var bytes = await File.ReadAllBytesAsync(archived.Path);
+            var restored = BoardCodec.Deserialize(bytes);
+            if (restored.Id != board.Id) throw new IOException("The archived note changed. Open Archived notes again.");
+            File.Move(archived.Path, destination);
+            fingerprints[restored.Id] = Fingerprint(bytes);
+            OnContext(() => { Boards.Add(restored); Error = null; Changed?.Invoke(); });
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            Error = ex.Message;
+            return false;
+        }
+        finally { gate.Release(); }
+    }
+
     private void Persist(Board board)
     {
         var data = BoardCodec.SerializeBytes(board); Directory.CreateDirectory(DirectoryPath); var lockDir = Path.Combine(DirectoryPath,".locks"); Directory.CreateDirectory(lockDir);

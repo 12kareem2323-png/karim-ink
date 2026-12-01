@@ -132,6 +132,9 @@ public class Board
     public double Created { get; set; } = SwiftDate.Now;
     public double Modified { get; set; } = SwiftDate.Now;
     public string Background { get; set; } = "Square grid";
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? CanvasMode { get; set; }
+    [JsonIgnore] public bool IsNotebook => CanvasMode == "paper";
     public double Width { get; set; } = 1800;
     public double Height { get; set; } = 1200;
     public double GridSpacing { get; set; } = 30;

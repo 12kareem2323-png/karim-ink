@@ -39,13 +39,15 @@ public static class BoardRenderer
             _ => new(.998,.994,.98)
         };
         dc.DrawRectangle(paper.Brush(),null,visible); if(b.Background is "Plain" or "Ivory paper" or "Dark board")return;
-        var spacing = Math.Clamp(b.GridSpacing,8,200);while(spacing*zoom<8)spacing*=5;
+        var spacing = Math.Clamp(b.GridSpacing,1,200);while(spacing*zoom<3.5)spacing*=5;
         var dark = b.Background == "Blueprint"; var thin = dark ? new InkColor(1,1,1,.13) : new(.41,.57,.67,.17);var strong = dark ? new InkColor(1,1,1,.27) : new(.30,.46,.58,.26);
         var pen = new Pen(thin.Brush(),.65/zoom);pen.Freeze();var major = new Pen(strong.Brush(),1/zoom);major.Freeze();
         dc.PushClip(new RectangleGeometry(visible));
         void Grid(double step,Pen p,bool vertical=true) {for(var y=Math.Floor(visible.Top/step)*step;y<=visible.Bottom;y+=step)dc.DrawLine(p,new(visible.Left,y),new(visible.Right,y));if(vertical)for(var x=Math.Floor(visible.Left/step)*step;x<=visible.Right;x+=step)dc.DrawLine(p,new(x,visible.Top),new(x,visible.Bottom));}
         switch(b.Background) {
             case "Lined":
+                Grid(spacing,pen,false);
+                break;
             case "Ruled with margin":
                 Grid(spacing,pen,false);
                 VerticalRule(Math.Min(80, b.Width * .14), new Pen(new InkColor(.83,.23,.26,.30).Brush(), .8 / zoom));

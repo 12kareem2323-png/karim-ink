@@ -11,150 +11,8 @@ namespace KarimEldamatyWindows;
 public sealed partial class MainWindow
 {
     private readonly PdfBook pdfBook;
-    private Button? pdfButton;
+    private TextBlock? pdfCaption;
     private bool pdfBusy;
-
-    private void BuildEditor()
-    {
-        editor.RowDefinitions.Add(new() { Height = GridLength.Auto });
-        editor.RowDefinitions.Add(new() { Height = new GridLength(1, GridUnitType.Star) });
-        editor.RowDefinitions.Add(new() { Height = GridLength.Auto });
-        var header = new Grid();
-        header.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
-        header.ColumnDefinitions.Add(new() { Width = new GridLength(1, GridUnitType.Star) });
-        header.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
-        header.Children.Add(UI.Button("‹ Library", () => _ = HomeAsync()));
-        title.Background = Brushes.Transparent;
-        title.BorderThickness = new Thickness(0);
-        title.FontSize = 17;
-        title.FontWeight = FontWeights.SemiBold;
-        title.VerticalContentAlignment = VerticalAlignment.Center;
-        title.ToolTip = "Drawing title";
-        title.LostKeyboardFocus += (_, _) => SaveTitle();
-        Grid.SetColumn(title, 1);
-        header.Children.Add(title);
-
-        var actions = new WrapPanel { VerticalAlignment = VerticalAlignment.Center, MaxWidth = 485 };
-        actions.Children.Add(MenuButton("Paper", menu => BuildPaperMenu(menu)));
-        pdfButton = MenuButton("PDF", BuildPdfMenu);
-        actions.Children.Add(pdfButton);
-        actions.Children.Add(UI.Button("Guides", () => TogglePanel("Tools")));
-        actions.Children.Add(UI.Button("Symbols", () => TogglePanel("Symbols")));
-        actions.Children.Add(UI.Button("AI", () => TogglePanel("AI")));
-        actions.Children.Add(UI.Button("Export", ShowExportMenu));
-        actions.Children.Add(MenuButton("More", menu =>
-        {
-            UI.Menu(menu, "Maths & DeTeXt", () => ShowWindow(new MathWindow(Session)));
-            UI.Menu(menu, "3D sketches", () => ShowWindow(new Sketch3DWindow(Session)));
-            UI.Menu(menu, "Calculator & graphs", () => ShowWindow(new EngineeringWindow(Session)));
-            UI.Menu(menu, "Notes", () => TogglePanel("Notes"));
-            UI.Menu(menu, "Switch light / dark", WindowsTheme.Toggle);
-            UI.Menu(menu, "Check for updates…", () => ShowWindow(new WindowsUpdatesWindow()));
-        }));
-        Grid.SetColumn(actions, 2);
-        header.Children.Add(actions);
-        var headerGlass = UI.Card(header, 5);
-        headerGlass.Margin = new Thickness(12, 9, 12, 9);
-        editor.Children.Add(headerGlass);
-
-        var workspace = new Grid { Margin = new Thickness(12, 0, 12, 0) };
-        workspace.ColumnDefinitions.Add(new() { Width = new GridLength(1, GridUnitType.Star) });
-        workspace.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
-        Grid.SetRow(workspace, 1);
-        editor.Children.Add(workspace);
-        var canvasCard = UI.Card(canvasHost, 0);
-        canvasCard.CornerRadius = new CornerRadius(18);
-        canvasCard.ClipToBounds = true;
-        workspace.Children.Add(canvasCard);
-        canvasHost.Children.Add(Canvas);
-        canvasHost.Children.Add(BuildDrawingDock());
-
-        inspector.Width = 316;
-        inspector.Margin = new Thickness(9, 0, 0, 0);
-        inspector.CornerRadius = new CornerRadius(18);
-        inspector.SetResourceReference(Border.BackgroundProperty, "CardBrush");
-        inspector.SetResourceReference(Border.BorderBrushProperty, "BorderBrush");
-        inspector.BorderThickness = new Thickness(.6);
-        inspector.Visibility = Visibility.Collapsed;
-        inspector.Child = inspectorContent;
-        Grid.SetColumn(inspector, 1);
-        workspace.Children.Add(inspector);
-
-        var footer = new DockPanel { Margin = new Thickness(22, 7, 22, 9) };
-        diagnostics.HorizontalAlignment = HorizontalAlignment.Right;
-        DockPanel.SetDock(diagnostics, Dock.Right);
-        footer.Children.Add(diagnostics);
-        status.FontSize = 11;
-        status.TextTrimming = TextTrimming.CharacterEllipsis;
-        footer.Children.Add(status);
-        Grid.SetRow(footer, 2);
-        editor.Children.Add(footer);
-        SetTool("Draw");
-    }
-
-    private Border BuildDrawingDock()
-    {
-        var row = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center };
-        void Tool(string name, string label)
-        {
-            var button = UI.Button(label, () => SetTool(name));
-            AutomationProperties.SetName(button, name);
-            button.ToolTip = name;
-            toolButtons[name] = button;
-            row.Children.Add(button);
-        }
-        Tool("Draw", "✎ Draw");
-        Tool("Eraser", "Erase");
-        Tool("Select", "Select");
-        Tool("Lasso", "Lasso");
-        pens.ItemsSource = BrushSettings.PenNames;
-        pens.SelectedItem = Session.Pen;
-        pens.Width = 139;
-        AutomationProperties.SetName(pens, "Pen");
-        pens.SelectionChanged += (_, _) =>
-        {
-            if (constructing || pens.SelectedItem is not string value) return;
-            Canvas.FinishStroke();
-            profiles.SaveProfile(Session, activeDevice);
-            Session.SetPen(value);
-            profiles.LoadProfile(Session, activeDevice);
-            if (panel == "Tools") { toolsPanel = null; ShowPanel("Tools"); }
-        };
-        row.Children.Add(pens);
-        row.Children.Add(UI.Button("Colour", () => EditInkColour()));
-        row.Children.Add(MenuButton("Shapes", menu =>
-        {
-            foreach (var name in new[] { "Line", "Rectangle", "Ellipse", "Triangle", "Arrow", "Dimension" })
-                UI.Menu(menu, name, () => SetTool(name));
-        }));
-        Tool("Text", "Text");
-        row.Children.Add(MenuButton("Ink assist", menu =>
-        {
-            AddShapeMenu(menu);
-            UI.Menu(menu, "Smooth selected ink", SmoothSelectedInk);
-        }));
-
-        var view = new StackPanel { Orientation = Orientation.Horizontal };
-        Button Icon(string label, string name, Action action)
-        {
-            var button = UI.Button(label, action);
-            AutomationProperties.SetName(button, name);
-            button.ToolTip = name;
-            return button;
-        }
-        view.Children.Add(Icon("↶", "Undo", () => { Canvas.FinishStroke(); Session.Undo(); }));
-        view.Children.Add(Icon("↷", "Redo", () => { Canvas.FinishStroke(); Session.Redo(); }));
-        view.Children.Add(Icon("−", "Zoom out", () => Zoom(.8)));
-        view.Children.Add(UI.Button("Fit", Canvas.FitBoard));
-        view.Children.Add(Icon("+", "Zoom in", () => Zoom(1.25)));
-        row.Children.Add(view);
-        var bar = UI.Card(row, 6);
-        bar.HorizontalAlignment = HorizontalAlignment.Center;
-        bar.VerticalAlignment = VerticalAlignment.Bottom;
-        bar.MaxWidth = 1040;
-        bar.Margin = new Thickness(10, 0, 10, 12);
-        return bar;
-    }
 
     private static Button MenuButton(string label, Action<ContextMenu> populate)
     {
@@ -200,6 +58,21 @@ public sealed partial class MainWindow
             item.Click += (_, _) => SetPaper(name);
             menu.Items.Add(item);
         }
+        if (!Session.Board.IsNotebook || PdfSheet.Read(Session.Board) is not null) return;
+        menu.Items.Add(new Separator());
+        UI.Menu(menu, "Extend page down", () => ExtendNotebook(0, 840));
+        UI.Menu(menu, "Extend page to the right", () => ExtendNotebook(840, 0));
+    }
+
+    private void ExtendNotebook(double width, double height)
+    {
+        Canvas.FinishStroke();
+        var board = Session.Board;
+        Session.Checkpoint();
+        board.Width = Math.Min(30000, board.Width + width);
+        board.Height = Math.Min(30000, board.Height + height);
+        Session.NotifyChanged();
+        SetStatus($"Page size: {board.Width:0} × {board.Height:0} drawing points");
     }
 
     private static readonly (InkShapeMode Mode, string Label)[] SnapOptions =
@@ -217,6 +90,20 @@ public sealed partial class MainWindow
         var smoothing = new MenuItem { Header = "Local ink smoothing", IsCheckable = true, IsChecked = Session.LearnedInkSmoothing };
         smoothing.Click += (_, _) => ChangeInkAssist(Session.ShapeMode, smoothing.IsChecked);
         menu.Items.Add(smoothing);
+        var angles = new MenuItem { Header = "Line angle increments" };
+        foreach (int step in LineAngleSteps)
+        {
+            var item = new MenuItem { Header = step == 0 ? "Free angle" : $"{step}° increments",
+                IsCheckable = true, IsChecked = Session.LineSnapDegrees == step };
+            item.Click += (_, _) =>
+            {
+                Canvas.FinishStroke();
+                Session.LineSnapDegrees = step;
+                ChangeInkAssist(Session.ShapeMode, Session.LearnedInkSmoothing);
+            };
+            angles.Items.Add(item);
+        }
+        menu.Items.Add(angles);
     }
 
     private void AddInkAssistControls(Panel panel)
@@ -238,7 +125,8 @@ public sealed partial class MainWindow
         panel.Children.Add(UI.Button("Smooth selected ink", SmoothSelectedInk));
     }
 
-    private record InkAssistSettings(InkShapeMode Mode, bool LocalSmoothing);
+    private static readonly int[] LineAngleSteps = [0, 15, 30, 45, 90];
+    private record InkAssistSettings(InkShapeMode Mode, bool LocalSmoothing, int LineSnapDegrees = 0);
     private static string InkSettingsPath => Path.Combine(
         App.TestDataDirectory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KarimEldamaty"),
         "ink-assist.json");
@@ -254,6 +142,7 @@ public sealed partial class MainWindow
             {
                 Session.ShapeMode = settings.Mode;
                 Session.LearnedInkSmoothing = settings.LocalSmoothing;
+                Session.LineSnapDegrees = LineAngleSteps.Contains(settings.LineSnapDegrees) ? settings.LineSnapDegrees : 0;
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
@@ -269,7 +158,7 @@ public sealed partial class MainWindow
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllText(pending, JsonSerializer.Serialize(new InkAssistSettings(mode, smoothing)));
+            File.WriteAllText(pending, JsonSerializer.Serialize(new InkAssistSettings(mode, smoothing, Session.LineSnapDegrees)));
             File.Move(pending, path, overwrite: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -302,13 +191,17 @@ public sealed partial class MainWindow
 
     private void UpdatePdfControls()
     {
-        if (pdfButton is not null)
-            pdfButton.Content = PdfSheet.Read(Session.Board) is { } sheet ? $"PDF {sheet.Number}/{sheet.Count}" : "PDF";
+        if (pdfCaption is not null)
+        {
+            string caption = PdfSheet.Read(Session.Board) is { } sheet ? $"PDF {sheet.Number}/{sheet.Count}" : "PDF";
+            if (pdfCaption.Text != caption) pdfCaption.Text = caption;
+        }
     }
 
     private void BuildPdfMenu(ContextMenu menu)
     {
-        UI.Menu(menu, "Open PDF…", () => _ = ChoosePdfAsync());
+        UI.Menu(menu, "Open PDF for annotation…", () => _ = ChoosePdfAsync());
+        UI.Menu(menu, "Place PDF pages on a whiteboard…", () => _ = PlacePdfOnWhiteboardAsync());
         if (PdfSheet.Read(Session.Board) is not { } sheet) return;
         menu.Items.Add(new Separator());
         UI.Menu(menu, "Page thumbnails…", () => _ = BrowsePdfAsync());

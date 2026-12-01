@@ -1,6 +1,8 @@
 using System.IO.Pipes;
 using System.Security.Principal;
 using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media;
 
 namespace KarimEldamatyWindows;
 
@@ -13,15 +15,17 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        bool checking = e.Args.FirstOrDefault() == "--self-test";
+        if (e.Args.Contains("--safe-graphics")) RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
+        var arguments = e.Args.Where(argument => argument != "--safe-graphics").ToArray();
+        bool checking = arguments.FirstOrDefault() == "--self-test";
         if(checking)TestDataDirectory=Path.Combine(Path.GetTempPath(),"Karim-Windows-SelfTest-"+Guid.NewGuid().ToString("N"));
         WindowsTheme.Load();
         var user = WindowsIdentity.GetCurrent().User?.Value ?? Environment.UserName;
         _pipeName = "KarimEldamaty-" + user;
         _instance = new Mutex(true,"Local\\" + _pipeName,out bool created);
-        if (!created && !e.Args.Contains("--self-test"))
+        if (!created && !checking)
         {
-            try { using var pipe = new NamedPipeClientStream(".",_pipeName,PipeDirection.Out,PipeOptions.CurrentUserOnly); await pipe.ConnectAsync(3000); using var writer = new StreamWriter(pipe); await writer.WriteLineAsync(e.Args.FirstOrDefault() ?? "activate"); await writer.FlushAsync(); } catch (Exception ex) when(ex is IOException or TimeoutException) { MessageBox.Show("Another copy is still starting. Open it from the taskbar.","Velin"); }
+            try { using var pipe = new NamedPipeClientStream(".",_pipeName,PipeDirection.Out,PipeOptions.CurrentUserOnly); await pipe.ConnectAsync(3000); using var writer = new StreamWriter(pipe); await writer.WriteLineAsync(arguments.FirstOrDefault() ?? "activate"); await writer.FlushAsync(); } catch (Exception ex) when(ex is IOException or TimeoutException) { MessageBox.Show("Another copy is still starting. Open it from the taskbar.","Velin"); }
             Shutdown(); return;
         }
         var isolation = checking ? Path.Combine(TestDataDirectory!,"Boards") : null;
@@ -29,10 +33,10 @@ public partial class App : Application
         window.SourceInitialized += (_,_) => WindowsTheme.ApplyNative(window);
         WindowsTheme.ApplyNative(window);
         await window.InitializeAsync();
-        if (e.Args.Length > 0 && e.Args[0] != "--self-test") await window.OpenArgumentAsync(e.Args[0]);
-        if (e.Args.Length > 0 && e.Args[0] == "--self-test")
+        if (arguments.Length > 0 && !checking) await window.OpenArgumentAsync(arguments[0]);
+        if (checking)
         {
-            try { await WindowsSelfTest.RunAsync(window,e.Args.ElementAtOrDefault(1)); Shutdown(0); } catch (Exception ex) { Console.Error.WriteLine(ex); Shutdown(1); }
+            try { await WindowsSelfTest.RunAsync(window,arguments.ElementAtOrDefault(1)); Shutdown(0); } catch (Exception ex) { Console.Error.WriteLine(ex); Shutdown(1); }
             return;
         }
         _ = ListenAsync(window);

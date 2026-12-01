@@ -37,8 +37,7 @@ internal sealed class PdfPagesWindow : Window
         Title = "PDF pages";
         Width = 760;
         Height = 680;
-        MinWidth = 490;
-        MinHeight = 450;
+        ScreenFit.Track(this, 435, 355);
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         var root = new DockPanel { Margin = new Thickness(16) };
         var heading = UI.Text(sheet.Name, 20);

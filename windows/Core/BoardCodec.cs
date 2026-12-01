@@ -26,7 +26,7 @@ public static class BoardCodec
     public static Board Deserialize(byte[] json) { if (json.LongLength > MaximumBytes) throw new InvalidDataException("Drawing exceeds the 256 MB limit."); var b = JsonSerializer.Deserialize<Board>(json, Options) ?? throw new InvalidDataException("Empty drawing file."); Validate(b); return b; }
     internal static Board CloneHeader(Board b) => new()
     {
-        Version=b.Version, Id=b.Id, Title=b.Title, Created=b.Created, Modified=b.Modified, Background=b.Background, Width=b.Width, Height=b.Height, GridSpacing=b.GridSpacing, PointsPerMM=b.PointsPerMM, ScaleDenominator=b.ScaleDenominator, Notes=b.Notes, NotionURL=b.NotionURL, WhiteboardURL=b.WhiteboardURL, Folder=b.Folder,
+        Version=b.Version, Id=b.Id, Title=b.Title, Created=b.Created, Modified=b.Modified, Background=b.Background, CanvasMode=b.CanvasMode, Width=b.Width, Height=b.Height, GridSpacing=b.GridSpacing, PointsPerMM=b.PointsPerMM, ScaleDenominator=b.ScaleDenominator, Notes=b.Notes, NotionURL=b.NotionURL, WhiteboardURL=b.WhiteboardURL, Folder=b.Folder,
         Elements=[], Extra=b.Extra is null ? null : new(b.Extra)
     };
     public static Board Clone(Board b) {var copy=CloneHeader(b);copy.Elements=b.Elements.Select(Clone).ToList();return copy;}

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using Microsoft.Win32;
 namespace KarimEldamatyWindows;
 
@@ -17,7 +18,9 @@ public sealed class TabletDiagnosticsWindow : Window
     public TabletDiagnosticsWindow(DrawingSession source)
     {
         SetResourceReference(StyleProperty, typeof(Window));
-        Title="Tablet test · Velin";Width=920;Height=720;MinWidth=700;MinHeight=560;WindowStartupLocation=WindowStartupLocation.CenterOwner;
+        Title = "Tablet test · Velin"; Width = 920; Height = 660;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        ScreenFit.Track(this, 460, 330);
         test.Pen=source.Pen;test.Settings=BoardCodec.Clone(source.Settings);test.Color=source.Color;test.ActivationPressure=source.ActivationPressure;test.BarrelButtonAction=source.BarrelButtonAction;
         test.SetBoard(new(){Title="Temporary tablet scratchpad",Width=1200,Height=700,Background="Dot grid"});canvas=new(){Session=test};
         var layout=new Grid{Margin=new Thickness(18)};layout.RowDefinitions.Add(new(){Height=GridLength.Auto});layout.RowDefinitions.Add(new(){Height=new GridLength(1,GridUnitType.Star)});layout.RowDefinitions.Add(new(){Height=GridLength.Auto});
@@ -39,7 +42,11 @@ public sealed class TabletDiagnosticsWindow : Window
     private void SaveReport()
     {
         var dialog=new SaveFileDialog{Filter="Input report|*.json",FileName="Karim-tablet-input-report.json"};if(dialog.ShowDialog(this)!=true)return;
-        var report=new{date=DateTimeOffset.Now,os=Environment.OSVersion.ToString(),device=test.InputCapabilities,minimumPressure,maximumPressure,pressureSamples,
+        var dpi = VisualTreeHelper.GetDpi(this);
+        var area = ScreenFit.WorkArea(this);
+        var report=new{date=DateTimeOffset.Now,os=Environment.OSVersion.ToString(),version=ReleaseSupport.Version,
+            display=new{dpiScale=dpi.DpiScaleX,workAreaWidth=area.Width,workAreaHeight=area.Height,
+                canvasWidth=canvas.ActualWidth,canvasHeight=canvas.ActualHeight},device=test.InputCapabilities,minimumPressure,maximumPressure,pressureSamples,
             physicalPenPacketsObserved=test.InputCapabilities.RuntimeDeviceId.Length>0&&test.InputCapabilities.DeliveredSamples>0,
             scope="Driver capabilities and observed Windows pen packets only. Unobserved features and raw vendor pressure levels are not certified."};
         File.WriteAllText(dialog.FileName,JsonSerializer.Serialize(report,new JsonSerializerOptions{WriteIndented=true}));

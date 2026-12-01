@@ -46,10 +46,12 @@ public static class WindowsTheme
         catch (Exception error) when (error is IOException or JsonException or UnauthorizedAccessException) { }
         Apply();
         SystemParameters.StaticPropertyChanged += OnSystemChanged;
+        RenderCapability.TierChanged += OnRenderingChanged;
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
         Application.Current.Exit += (_, _) =>
         {
             SystemParameters.StaticPropertyChanged -= OnSystemChanged;
+            RenderCapability.TierChanged -= OnRenderingChanged;
             SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
         };
         // Keep the native caption, resize border, Snap Layouts and taskbar behaviour.
@@ -60,6 +62,7 @@ public static class WindowsTheme
     private static string NormalizeMaterial(string? mode) => mode is "Frosted" or "Solid" ? mode : "Balanced";
     private static void OnUserPreferenceChanged(object sender, UserPreferenceChangedEventArgs args) => QueueApply();
     private static void OnSystemChanged(object? sender, PropertyChangedEventArgs args) => QueueApply();
+    private static void OnRenderingChanged(object? sender, EventArgs args) => QueueApply();
     private static void QueueApply()
     {
         var dispatcher = Application.Current?.Dispatcher;
@@ -123,13 +126,13 @@ public static class WindowsTheme
         }
         else
         {
-            resources["TextBrush"] = Solid(Dark ? "#EFF4FA" : "#243347");
-            resources["MutedBrush"] = Solid(Dark ? "#ADBCCB" : "#52677B");
-            resources["SurfaceBrush"] = Solid(Dark ? "#222831" : "#F0F5F7");
-            resources["AccentBrush"] = Solid(Dark ? "#55D9C7" : "#087E72");
-            resources["AccentTextBrush"] = Solid(Dark ? "#102B2A" : "#FFFFFF");
+            resources["TextBrush"] = Solid(Dark ? "#F2F2F5" : "#1D1F25");
+            resources["MutedBrush"] = Solid(Dark ? "#A5A7B0" : "#61636A");
+            resources["SurfaceBrush"] = Solid(Dark ? "#29292E" : "#F8F8F9");
+            resources["AccentBrush"] = Solid(Dark ? "#AEBBFF" : "#374BBE");
+            resources["AccentTextBrush"] = Solid(Dark ? "#1E2344" : "#FFFFFF");
             resources["CardBrush"] = GlassEffectsEnabled
-                ? Gradient(Dark ? ["#DE34404B", "#BD29333D", "#D3303B48"] : ["#EDFFFFFF", "#CCF8FDFF", "#E3FFFFFF"])
+                ? Gradient(Dark ? ["#ED34343A", "#EB2B2B31", "#F0303037"] : ["#F9FFFFFF", "#F5F9F9FA", "#FBFFFFFF"])
                 : Solid(Dark ? "#303841" : "#FFFFFF");
             resources["BorderBrush"] = GlassEffectsEnabled
                 ? Gradient(Dark ? ["#75E4F5FF", "#19DAEEFF", "#35ADC5D5"] : ["#F0FFFFFF", "#65FFFFFF", "#407EA2BA"])
@@ -137,10 +140,26 @@ public static class WindowsTheme
             resources["SpecularBrush"] = GlassEffectsEnabled
                 ? Gradient(Dark ? ["#65FFFFFF", "#08FFFFFF", "#00FFFFFF"] : ["#BCFFFFFF", "#20FFFFFF", "#00FFFFFF"])
                 : Brushes.Transparent;
-            _fallback = Gradient(Dark ? ["#263C42", "#22272D", "#303044"] : ["#E2F7FB", "#F9FBFC", "#F1F0FC"]);
+            _fallback = Gradient(Dark ? ["#252529", "#232327", "#25252B"] : ["#F8F8F9", "#F5F5F5", "#F0F0F2"]);
             // Low-alpha tint leaves the native material visible; opaque paint hides it.
             _nativeTint = Gradient(Dark ? ["#292F555C", "#15232A32", "#253B3556"] : ["#37D8F3FA", "#18F8FBFF", "#32EDE9FD"]);
         }
+        Brush ChromeColor(string dark, string light)
+            => SystemParameters.HighContrast
+                ? SystemColors.WindowBrush
+                : Solid(Dark ? dark : light);
+        resources["LibraryBrush"] = ChromeColor("#1D1E22", "#F5F5F3");
+        resources["SidebarBrush"] = ChromeColor("#252526", "#EEEEED");
+        resources["ChromeBrush"] = ChromeColor("#202126", "#F8F8F8");
+        resources["TileBrush"] = ChromeColor("#27282E", "#FDFDFC");
+        resources["SubtleBrush"] = ChromeColor("#35363B", "#E4E4E4");
+        resources["ActiveBrush"] = ChromeColor("#424861", "#E0E4F6");
+        resources["ChromeRimBrush"] = ChromeColor("#383A41", "#DEDFE3");
+        resources["HoverRimBrush"] = SystemParameters.HighContrast ? SystemColors.HighlightBrush : Solid(Dark ? "#777FA9" : "#9CA9E3");
+        resources["DockRimBrush"] = SystemParameters.HighContrast ? SystemColors.WindowTextBrush : Solid(Dark ? "#62B7B9C4" : "#79A7A8AD");
+        resources["DockTintBrush"] = GlassEffectsEnabled
+            ? Gradient(Dark ? ["#523F414A", "#9B292B31", "#BE282A30"] : ["#D7E6E6E8", "#C3E7E7EA", "#DAE1E1E4"])
+            : ChromeColor("#27282E", "#E8E8EA");
         resources["WindowGradient"] = _fallback;
         resources["NativeWindowTint"] = _nativeTint;
         foreach (Window window in Application.Current.Windows) ApplyNative(window);
