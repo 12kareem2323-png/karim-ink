@@ -236,6 +236,8 @@ public sealed partial class MainWindow
             return;
         }
 
+        if (libraryView is LibraryView.Home or LibraryView.Folder) DrawLessonRecordings(query);
+
         if (libraryView == LibraryView.Home && query.Length == 0)
         {
             libraryBody.Children.Add(StarterCards(recent.FirstOrDefault()));
@@ -272,6 +274,22 @@ public sealed partial class MainWindow
             libraryView == LibraryView.Home ? "Recent notes" : "Notes");
         var notice = Store.Error ?? organization.Error;
         if (notice != null) libraryBody.Children.Add(UI.Text(notice, 11, true));
+    }
+
+    private void DrawLessonRecordings(string query)
+    {
+        var lessons = organization.Recordings.Where(item => libraryView != LibraryView.Folder ||
+            string.Equals(item.Folder, libraryFolder, StringComparison.OrdinalIgnoreCase))
+            .Where(item => Path.GetFileName(item.Path).Contains(query, StringComparison.CurrentCultureIgnoreCase))
+            .Take(12).ToArray();
+        if (lessons.Length == 0) return;
+        var section = Section("Lesson recordings");
+        foreach (var lesson in lessons)
+        {
+            var title = Path.GetFileNameWithoutExtension(lesson.Path);
+            section.Children.Add(Tile("file", title, lesson.Folder, () => _ = OpenArgumentAsync(lesson.Path)));
+        }
+        libraryBody.Children.Add(section);
     }
 
     private void DrawSidebar(List<Board> all, List<Board> recent, int favoriteCount, string[] namedFolders)

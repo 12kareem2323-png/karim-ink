@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -23,6 +24,7 @@ internal sealed class CanvasRecording
     private MediaCapture? microphone;
     private Exception? captureError;
     private readonly Func<long> visualRevision;
+    private bool CanvasVisible => canvas.IsVisible && canvas.ActualWidth > 0 && canvas.ActualHeight > 0;
 
     internal TimeSpan Elapsed => clock.Elapsed;
     internal bool AudioActive => microphone is not null;
@@ -66,11 +68,14 @@ internal sealed class CanvasRecording
     {
         timer.Stop();
         clock.Stop();
+        var finalFrame = CanvasVisible && captureError is null ? CaptureFrame(canvas) : null;
+        var stopMicrophone = ReleaseMicrophoneAsync();
         await ObserveFrameAsync();
         long duration = Math.Clamp(clock.ElapsedMilliseconds + 101, 101, ReplayProject.MaximumDurationMs);
-        Capture(force: true, when: Math.Min(duration - 1, clock.ElapsedMilliseconds));
+        if (finalFrame is not null)
+            Capture(force: true, when: Math.Min(duration - 1, clock.ElapsedMilliseconds), finalFrame: finalFrame);
         await ObserveFrameAsync();
-        bool audio = await ReleaseMicrophoneAsync();
+        bool audio = await stopMicrophone;
         if (captureError is not null && frameTimes.Count == 0) throw captureError;
         var index = new ReplayIndex(1, Width, Height, duration, frameTimes.ToArray(), 0, audio);
 
@@ -119,7 +124,7 @@ internal sealed class CanvasRecording
         pending = null;
     }
 
-    private void Capture(bool force = false, long? when = null)
+    private void Capture(bool force = false, long? when = null, BitmapSource? finalFrame = null)
     {
         if (pending is { IsCompleted: false }) return;
         if (pending is { IsFaulted: true }) captureError ??= pending.Exception!.GetBaseException();
@@ -130,15 +135,18 @@ internal sealed class CanvasRecording
             LimitReached?.Invoke();
             return;
         }
-        if (captureError is not null || canvas.ActualWidth <= 0 || canvas.ActualHeight <= 0) return;
-        var revision = visualRevision();
+        if (captureError is not null) return;
+        bool visible = CanvasVisible;
+        // Keep the last shared frame while browsing the library or choosing a file.
+        if (!visible && finalFrame is null && frameTimes.Count > 0) return;
+        var revision = visible ? visualRevision() : long.MinValue;
         if (!force && revision == lastRevision) return;
 
         long timestamp = when ?? clock.ElapsedMilliseconds;
         if (frameTimes.Count != 0 && timestamp <= frameTimes[^1]) return;
         try
         {
-            var bitmap = CaptureFrame(canvas);
+            var bitmap = finalFrame ?? CaptureFrame(visible ? canvas : null);
             lastRevision = revision;
             int number = frameTimes.Count;
             pending = Task.Run(() =>
@@ -159,16 +167,25 @@ internal sealed class CanvasRecording
         catch (Exception error) { captureError = error; }
     }
 
-    internal static BitmapSource CaptureFrame(FrameworkElement canvas)
+    internal static BitmapSource CaptureFrame(FrameworkElement? canvas)
     {
         var visual = new DrawingVisual();
-        double scale = Math.Min(Width / canvas.ActualWidth, Height / canvas.ActualHeight);
-        double width = canvas.ActualWidth * scale, height = canvas.ActualHeight * scale;
         using (var drawing = visual.RenderOpen())
         {
             drawing.DrawRectangle(Brushes.White, null, new Rect(0, 0, Width, Height));
-            var brush = new VisualBrush(canvas) { Stretch = Stretch.Fill, AutoLayoutContent = false };
-            drawing.DrawRectangle(brush, null, new Rect((Width - width) / 2, (Height - height) / 2, width, height));
+            if (canvas is null)
+            {
+                var caption = new FormattedText("Velin lesson", CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+                    new Typeface("Segoe UI"), 32, Brushes.DimGray, 1);
+                drawing.DrawText(caption, new Point((Width - caption.Width) / 2, (Height - caption.Height) / 2));
+            }
+            else
+            {
+                double scale = Math.Min(Width / canvas.ActualWidth, Height / canvas.ActualHeight);
+                double width = canvas.ActualWidth * scale, height = canvas.ActualHeight * scale;
+                var brush = new VisualBrush(canvas) { Stretch = Stretch.Fill, AutoLayoutContent = false };
+                drawing.DrawRectangle(brush, null, new Rect((Width - width) / 2, (Height - height) / 2, width, height));
+            }
         }
         var bitmap = new RenderTargetBitmap(Width, Height, 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(visual);

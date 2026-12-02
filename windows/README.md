@@ -19,10 +19,17 @@ If an offline recognition tool reports a missing native runtime DLL, use Microso
 - Browse maths and engineering symbols, open the formula and 3D sketch workbenches, and use the local handwriting and single-symbol recognition tools. The optional local assistant uses Ollama. The optional cloud assistant uses your OpenAI API key.
 - **PDF → Place PDF pages on a whiteboard** stacks selected pages with room to write around them. On a notebook, use **Paper** to extend the page down or right.
 - **Ink assist → Line angle increments** sets 15°, 30°, 45° or 90° snapping. The bundled ink, text and single-symbol tools work offline on the CPU.
-- **Record** captures the canvas. Choose microphone audio when you want narration. Stop to save an editable Velin replay, an MP4 where Windows media encoding is available, and a separate WAV when you recorded a microphone. Open the replay to watch or make an editable copy of its last page.
+- The pointer hides during a drawing stroke and returns on release. **Drawing inspector → Test your tablet…** offers a temporary pressure test and a driver report.
 - Windows Ink uses the pressure, tilt and buttons exposed by tablet drivers. XP-Pen, Huion, Wacom, Xencelabs and other brands use that same input route. Pen-specific behaviour depends on the installed driver.
 
 For a black canvas or graphics-driver launch issue, close Velin and start the extracted app with `Velin.exe --safe-graphics`.
+
+## Record a lesson
+
+- Choose **Record lesson** in the top bar or press **Ctrl+Shift+R**. Start from a Library folder or the editor and choose whether to use the microphone. The red timer stays visible while you switch tabs, browse folders, or turn PDF pages.
+- Use **+** to open a file in a tab. A PowerPoint `.pptx` opens as static, annotatable slides when Microsoft PowerPoint desktop is installed. You can also [export slides as PDF](https://support.microsoft.com/en-us/powerpoint/training/save-powerpoint-presentations-as-pdf-files) and open the PDF in Velin. PDFs opened from a lesson folder use that folder for their new pages.
+- Built-in recording captures the visible board or slide. While in the Library, it holds the last teaching frame and keeps the clock and microphone going. Select **Stop & save** for the lesson replay and a 720p MP4 where Windows encoding is available. Velin saves a WAV when it captured microphone audio. The replay includes a copy of the final editable board. Find saved sessions in **Lesson recordings** in the Library or the folder where you started.
+- For OBS, enable **Tools → WebSocket Server Settings** in OBS Studio. In your OBS scene, add [Window Capture](https://obsproject.com/kb/window-capture-sources) for Velin and your microphone source. Choose **Record lesson → Control OBS Studio** in Velin, enter the local OBS server details, and start or stop OBS recording. OBS uses its current scene, so you can use an OBS scene for a live PowerPoint slide show. Velin keeps the OBS password in memory only.
 
 ## Files and updates
 

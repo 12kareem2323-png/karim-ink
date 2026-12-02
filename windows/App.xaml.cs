@@ -16,6 +16,13 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (e.Args is ["--convert-powerpoint", var presentation, var pdf])
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            try { PowerPointSlides.Export(presentation, pdf); Shutdown(0); }
+            catch (Exception error) { Console.Error.WriteLine(error.Message); Shutdown(1); }
+            return;
+        }
         if (e.Args is ["--encode-replay", var encodingDirectory])
         {
             ShutdownMode = ShutdownMode.OnExplicitShutdown;

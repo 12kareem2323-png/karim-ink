@@ -32,7 +32,7 @@ internal sealed class PdfBook(BoardStore store)
 
     public string Original(PdfSheet sheet) => Path.Combine(Originals, sheet.Digest.ToUpperInvariant() + ".pdf");
 
-    public async Task<PdfSheet> ImportAsync(string source)
+    public async Task<PdfSheet> ImportAsync(string source, string? displayName = null)
     {
         Directory.CreateDirectory(Originals);
         var pending = Path.Combine(Originals, Guid.NewGuid().ToString("N") + ".pdf");
@@ -50,7 +50,7 @@ internal sealed class PdfBook(BoardStore store)
             var digest = await HashAsync(pending);
             var document = await OpenAsync(pending);
             if (document.PageCount == 0) throw new InvalidDataException("This PDF has no pages.");
-            var sheet = new PdfSheet(digest, Path.GetFileName(source), checked((int)document.PageCount), 1, Guid.Empty);
+            var sheet = new PdfSheet(digest, displayName ?? Path.GetFileName(source), document.PageCount, 1, Guid.Empty);
             var target = Original(sheet);
             try { File.Move(pending, target); }
             catch (IOException) when (File.Exists(target))
@@ -67,7 +67,7 @@ internal sealed class PdfBook(BoardStore store)
         store.Boards.FirstOrDefault(board => PdfSheet.Read(board) is { } page &&
             page.Number == number && StringComparer.OrdinalIgnoreCase.Equals(page.Digest, sheet.Digest));
 
-    public async Task<Board> GetPageAsync(PdfSheet sheet, int number)
+    public async Task<Board> GetPageAsync(PdfSheet sheet, int number, string? preferredFolder = null)
     {
         if (number < 1 || number > sheet.Count) throw new ArgumentOutOfRangeException(nameof(number));
         if (Find(sheet, number) is { } existing) return existing;
@@ -81,7 +81,7 @@ internal sealed class PdfBook(BoardStore store)
         var board = new Board
         {
             Title = $"{Path.GetFileNameWithoutExtension(sheet.Name)} · Page {number}",
-            Folder = "PDFs", Background = "Plain", Width = width, Height = height,
+            Folder = FolderFor(sheet) ?? preferredFolder ?? "PDFs", Background = "Plain", Width = width, Height = height,
             PointsPerMM = 96 / 25.4, Elements = [image]
         };
         board.Title = board.Title[..Math.Min(board.Title.Length, 300)];
@@ -92,6 +92,9 @@ internal sealed class PdfBook(BoardStore store)
         };
         return await store.SaveAsync(board) ? board : throw new IOException(store.Error ?? "The page could not be saved.");
     }
+
+    private string? FolderFor(PdfSheet sheet) => store.Boards.FirstOrDefault(board => PdfSheet.Read(board) is { } page &&
+        StringComparer.OrdinalIgnoreCase.Equals(page.Digest, sheet.Digest))?.Folder;
 
     public static Task<PdfRasterDocument> OpenAsync(string path) => PdfRasterDocument.OpenAsync(path);
 

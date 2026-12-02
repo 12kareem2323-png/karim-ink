@@ -228,16 +228,17 @@ public sealed partial class MainWindow
         catch (Exception ex) { UI.Error(this, ex); }
     }
 
-    private async Task OpenPdfAsync(string path)
+    private async Task OpenPdfAsync(string path, string? displayName = null)
     {
         if (pdfBusy || !await SaveBeforeLeavingAsync()) return;
         pdfBusy = true;
         var startingBoard = editing ? Session.Board.Id : (Guid?)null;
+        var folder = editing ? Session.Board.Folder : libraryFolder;
         try
         {
             SetStatus("Reading the PDF…");
-            var sheet = await pdfBook.ImportAsync(path);
-            var board = await pdfBook.GetPageAsync(sheet, 1);
+            var sheet = await pdfBook.ImportAsync(path, displayName);
+            var board = await pdfBook.GetPageAsync(sheet, 1, folder == "General" ? null : folder);
             if ((editing ? Session.Board.Id : (Guid?)null) == startingBoard) await OpenBoardAsync(board);
         }
         finally { pdfBusy = false; }

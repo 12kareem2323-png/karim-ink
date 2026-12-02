@@ -50,7 +50,13 @@ public sealed partial class MainWindow : Window
         Height = 880;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         ScreenFit.Track(this, 510, 330);
-        SetResourceReference(BackgroundProperty,"WindowGradient"); root.Children.Add(home);root.Children.Add(editor);Content=root;editor.Visibility=Visibility.Collapsed;
+        SetResourceReference(BackgroundProperty,"WindowGradient");
+        root.RowDefinitions.Add(new() { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new() { Height = new GridLength(1, GridUnitType.Star) });
+        root.Children.Add(BuildLessonBar());
+        Grid.SetRow(home, 1); Grid.SetRow(editor, 1);
+        root.Children.Add(home); root.Children.Add(editor);
+        Content=root; editor.Visibility=Visibility.Collapsed;
         BuildHome();BuildEditor();
         Session.Changed+=SessionChanged;Session.StatusChanged+=SetStatus;Session.InputChanged+=UpdateInput;profiles.LoadProfile(Session,null);
         Store.Changed+=()=>{if(!editing&&!loadingLibrary)RenderLibrary();if(Store.Error!=null)SetStatus(Store.Error);else if(editing)SetStatus("Saved locally");};
@@ -65,15 +71,14 @@ public sealed partial class MainWindow : Window
     public async Task OpenBoardAsync(Board board)
     {
         if (editing && Session.Board.Id == board.Id) return;
-        bool samePdf = editing && PdfSheet.Read(Session.Board) is { } currentPage &&
-            PdfSheet.Read(board)?.Digest == currentPage.Digest;
-        if ((!samePdf && !await FinishRecordingBeforeLeavingAsync()) || !await SaveBeforeLeavingAsync()) return;
+        if (!await SaveBeforeLeavingAsync()) return;
         Canvas.FinishStroke();SetGuidePanelVisible(false);switching=true;try{Session.SetBoard(board);savedRevision=Session.Revision;title.Text=board.Title;editing=true;home.Visibility=Visibility.Collapsed;editor.Visibility=Visibility.Visible;assistant=null;notes=null;toolsPanel=null;symbolsPanel=null;panel="";inspectorContent.Content=null;inspector.Visibility=Visibility.Collapsed;}finally{switching=false;}
         RecordOpened(board.Id);
+        TrackLessonTab(board);
         await Dispatcher.InvokeAsync(Canvas.FitBoard,DispatcherPriority.Loaded);Canvas.Focus();UpdateTools();SetStatus("Saved locally · "+board.Background);
     }
-    public async Task HomeAsync(){if(!await FinishRecordingBeforeLeavingAsync() || !await SaveBeforeLeavingAsync())return;Canvas.FinishStroke();editing=false;editor.Visibility=Visibility.Collapsed;home.Visibility=Visibility.Visible;inspectorContent.Content=null;RenderLibrary();}
-    private void SaveTitle(){if(!editing||switching)return;var text=title.Text.Trim();if(text.Length==0)text="Untitled drawing";if(text==Session.Board.Title)return;Session.Checkpoint();Session.Board.Title=text;title.Text=text;Session.NotifyChanged();}
+    public async Task HomeAsync(){if(!await SaveBeforeLeavingAsync())return;Canvas.FinishStroke();editing=false;editor.Visibility=Visibility.Collapsed;home.Visibility=Visibility.Visible;inspectorContent.Content=null;RenderLibrary();RenderLessonTabs();}
+    private void SaveTitle(){if(!editing||switching)return;var text=title.Text.Trim();if(text.Length==0)text="Untitled drawing";if(text==Session.Board.Title)return;Session.Checkpoint();Session.Board.Title=text;title.Text=text;Session.NotifyChanged();RenderLessonTabs();}
     private void SessionChanged()
     {if(!editing||switching)return;if(!title.IsKeyboardFocusWithin)title.Text=Session.Board.Title;if(savedRevision!=Session.Revision){Store.ScheduleSave(Session.Board);savedRevision=Session.Revision;SetStatus("Saving locally…");}UpdateTools();}
     private async Task<bool> SaveBeforeLeavingAsync()
@@ -132,10 +137,11 @@ public sealed partial class MainWindow : Window
             if(Path.GetExtension(path).Equals(".engboard",StringComparison.OrdinalIgnoreCase)){var imported=await Task.Run(()=>BoardCodec.Read(path));imported.Id=Guid.NewGuid();imported.Modified=SwiftDate.Now;if(!await SaveBeforeLeavingAsync())return;if(!await Store.SaveAsync(imported))throw new IOException(Store.Error);await OpenBoardAsync(imported);SetStatus("Imported an editable copy. The original file stays intact.");}
             else if (Path.GetExtension(path).Equals(ReplayProject.Extension, StringComparison.OrdinalIgnoreCase)) OpenReplay(path);
             else if (Path.GetExtension(path).Equals(".pdf", StringComparison.OrdinalIgnoreCase)) await OpenPdfAsync(path);
+            else if (Path.GetExtension(path).Equals(".pptx", StringComparison.OrdinalIgnoreCase)) await OpenPowerPointAsync(path);
             else { if (!editing) await NewBoardAsync(); if (editing) await ImportAssetAsync(path); }}
         catch(Exception ex){UI.Error(this,ex);}
     }
-    private async Task ImportDialogAsync(){var d=new OpenFileDialog{Filter="Drawings, pictures, PDFs and recordings|*.engboard;*.png;*.jpg;*.jpeg;*.bmp;*.webp;*.pdf;*.velinreplay|Editable drawing|*.engboard|Velin recording|*.velinreplay|All files|*.*"};if(d.ShowDialog(this)==true)await OpenArgumentAsync(d.FileName);}
+    private async Task ImportDialogAsync(){var d=new OpenFileDialog{Filter="Lesson files|*.engboard;*.png;*.jpg;*.jpeg;*.bmp;*.webp;*.pdf;*.pptx;*.velinreplay|PowerPoint slides|*.pptx|Editable drawing|*.engboard|Velin recording|*.velinreplay|All files|*.*"};if(d.ShowDialog(this)==true)await OpenArgumentAsync(d.FileName);}
     private async Task ImportAssetAsync(string path)
     {
         if (Path.GetExtension(path).Equals(".pdf", StringComparison.OrdinalIgnoreCase))
@@ -230,6 +236,12 @@ public sealed partial class MainWindow : Window
     private void ShowHelp()=>ShowWindow(new TabletDiagnosticsWindow(Session));
     private async void Keys(object sender,KeyEventArgs e)
     {
+        if (e.Key == Key.R && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
+        {
+            e.Handled = true;
+            if (!e.IsRepeat) OpenLessonRecordingControl();
+            return;
+        }
         if(e.OriginalSource is TextBox or PasswordBox||e.OriginalSource is DependencyObject d&&FindTextParent(d))return;
         bool control=Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
         if(control){if(editing)Canvas.FinishStroke();switch(e.Key){case Key.N:e.Handled=true;ShowNotebookTemplates();return;case Key.O:e.Handled=true;await ImportDialogAsync();return;case Key.S:e.Handled=true;await SaveBeforeLeavingAsync();return;case Key.F:e.Handled=true;if(!editing){search.Focus();search.SelectAll();}else if(PdfSheet.Read(Session.Board) is not null) await BrowsePdfAsync(find: true);else ShowPanel("Symbols");return;case Key.Z:if(editing){if(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))Session.Redo();else Session.Undo();}break;case Key.Y:if(editing)Session.Redo();break;case Key.A:if(editing)Session.SelectAll();break;case Key.C:if(editing)BoardClipboard.Copy(Session);break;case Key.X:if(editing)BoardClipboard.Cut(Session);break;case Key.V:if(editing)Try(Canvas.Paste);break;default:return;}e.Handled=true;return;}

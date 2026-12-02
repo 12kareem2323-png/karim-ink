@@ -11,6 +11,7 @@ internal sealed class LibraryOrganization(string libraryPath)
     public List<FolderEntry> Folders { get; } = [];
     public HashSet<Guid> Favorites { get; } = [];
     public Dictionary<Guid, double> Opened { get; } = [];
+    public List<LessonRecording> Recordings { get; } = [];
     public string? Error { get; private set; }
     private bool readable = true;
 
@@ -28,6 +29,11 @@ internal sealed class LibraryOrganization(string libraryPath)
                 Folders.AddRange(folders.Deserialize<List<FolderEntry>>(JsonOptions) ?? []);
             if (root.TryGetProperty("favorites", out var favorites))
                 Favorites.UnionWith(favorites.Deserialize<Guid[]>(JsonOptions) ?? []);
+            if (root.TryGetProperty("recordings", out var recordings))
+                Recordings.AddRange((recordings.Deserialize<List<LessonRecording>>(JsonOptions) ?? [])
+                    .Where(entry => entry is not null && !string.IsNullOrWhiteSpace(entry.Folder) &&
+                        !string.IsNullOrWhiteSpace(entry.Path) && Path.IsPathFullyQualified(entry.Path) &&
+                        string.Equals(Path.GetExtension(entry.Path), ReplayProject.Extension, StringComparison.OrdinalIgnoreCase)));
             if (root.TryGetProperty("opened", out var opened))
             {
                 var pairs = opened.EnumerateArray().ToArray();
@@ -56,7 +62,7 @@ internal sealed class LibraryOrganization(string libraryPath)
         try
         {
             Directory.CreateDirectory(libraryPath);
-            var data = JsonSerializer.SerializeToUtf8Bytes(new { version = 1, folders = Folders, favorites = Favorites, opened }, JsonOptions);
+            var data = JsonSerializer.SerializeToUtf8Bytes(new { version = 1, folders = Folders, favorites = Favorites, opened, recordings = Recordings }, JsonOptions);
             if (data.Length > Limit) throw new InvalidDataException("Library metadata is too large.");
             using (var file = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
@@ -78,4 +84,5 @@ internal sealed class LibraryOrganization(string libraryPath)
     }
 
     internal sealed record FolderEntry(string Path, string Color = "blue", string Symbol = "folder.fill");
+    internal sealed record LessonRecording(string Path, string Folder);
 }

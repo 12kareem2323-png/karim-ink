@@ -41,6 +41,9 @@ internal static class WindowsSelfTest
         await Check("pdf-whiteboard-stacked-pages", () => WindowsDeliveryChecks.WhiteboardPdfAsync(output));
         await Check("recording-replay-editable-board-and-mp4", () => WindowsDeliveryChecks.ReplayAsync(window, output));
         await Check("recorded-video-audio-track", () => WindowsDeliveryChecks.AudioMuxAsync(output));
+        await Check("continuous-mouse-contact-and-hidden-pointer", () => WindowsLessonChecks.PointerAsync(window));
+        await Check("lesson-recording-across-library-tabs-and-slides", () => WindowsLessonChecks.RecordingAsync(window, output, Capture));
+        await Check("obs-websocket-recording-controls", WindowsObsCheck.RunAsync);
         WindowsDeliveryChecks.WritePerformance(window, output);
         var passed=checks.All(x=>JsonSerializer.SerializeToElement(x).GetProperty("passed").GetBoolean());var report=new{passed,date=DateTimeOffset.Now,version=ReleaseSupport.Version,os=Environment.OSVersion.ToString(),architecture=System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString(),osArchitecture=System.Runtime.InteropServices.RuntimeInformation.OSArchitecture.ToString(),sessionId=System.Diagnostics.Process.GetCurrentProcess().SessionId,renderingTier=RenderCapability.Tier>>16,nativeWindowsRuntime=true,physicalTabletTested=false,liveOpenAIOrCraftTested=false,visualInspectionRequired=true,checks};File.WriteAllText(Path.Combine(output,"windows-runtime-results.json"),JsonSerializer.Serialize(report,new JsonSerializerOptions{WriteIndented=true}));if(!passed)throw new Exception("Some native Windows checks failed. See "+output);
     }

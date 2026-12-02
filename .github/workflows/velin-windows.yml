@@ -100,6 +100,8 @@ jobs:
             ${{ runner.temp }}/velin-runtime-checks/pdf-whiteboard.png
             ${{ runner.temp }}/velin-runtime-checks/velin-replay-test.mp4
             ${{ runner.temp }}/velin-runtime-checks/velin-replay-test.velinreplay
+            ${{ runner.temp }}/velin-runtime-checks/lesson-tabs.png
+            ${{ runner.temp }}/velin-runtime-checks/velin-lesson-test.mp4
           if-no-files-found: ignore
 
   draft-release:
@@ -163,20 +165,23 @@ jobs:
             exit 0
           fi
           cp verification/compact-drawing.png release/Velin-Compact-Layout.png
-          cp verification/velin-replay-test.mp4 release/Velin-Recording-Demo.mp4
+          cp verification/lesson-tabs.png release/Velin-Lesson-Tabs.png
+          cp verification/velin-lesson-test.mp4 release/Velin-Recording-Demo.mp4
           cp verification/windows-runtime-results.json release/Velin-Windows-Checks.json
           cp verification/performance.json release/Velin-Runner-Performance.json
           cat > release-notes.md <<'NOTES'
           Made by Karim Eldamaty. Extract the full ZIP on a Windows 11 x64 PC and open **Velin.exe**.
 
           - Mac-style glass controls, a compact layout for scaled laptop screens, and Windows Ink tablet input.
-          - Pens, colours, notebook paper, rulers, protractors, angle snapping and CPU-based offline ink tools.
-          - Annotate original PDFs or place selected pages on a whiteboard. Save a Velin replay, 720p MP4 and optional microphone audio.
+          - Pen or mouse contact stays active through a stroke, and the pointer hides while drawing.
+          - Start **Record lesson** from the library or editor. Switch between whiteboards, PDF pages and slides using the tabs while recording one session.
+          - Open a `.pptx` as static slides with Microsoft PowerPoint desktop installed, or open the PDF exported from PowerPoint.
+          - Control recording through OBS Studio's local WebSocket server, or save a Velin replay, 720p MP4 and optional microphone audio.
 
-          This unsigned preview passed the bundled app checks on a hosted x64 Windows runner. The attached screenshot and video use synthetic drawings. Tablet hardware, integrated graphics and presentation software need a test on the target laptop.
+          This unsigned preview passed the bundled app checks on a hosted x64 Windows runner. The demo uses synthetic lesson files. OBS control was checked against a simulated OBS server. The physical tablet, microphone, PowerPoint desktop conversion and live OBS setup need verification on the target laptop.
           NOTES
           gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease \
             --title "Velin $version for Windows x64" --notes-file release-notes.md \
-            "release/$archive" release/SHA256SUMS.txt release/Velin-Compact-Layout.png \
+            "release/$archive" release/SHA256SUMS.txt release/Velin-Compact-Layout.png release/Velin-Lesson-Tabs.png \
             release/Velin-Recording-Demo.mp4 release/Velin-Windows-Checks.json release/Velin-Runner-Performance.json
           gh release edit "$tag" --draft=false
