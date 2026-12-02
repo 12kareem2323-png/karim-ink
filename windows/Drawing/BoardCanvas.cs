@@ -267,6 +267,12 @@ public sealed partial class BoardCanvas : FrameworkElement
         base.OnStylusInAirMove(e);
         if (e.StylusDevice.TabletDevice.Type == TabletDeviceType.Touch || IsMouseCaptured || down || panning) return;
         ActivatePen(e.StylusDevice);
+        // Some screenless tablets send hover even without the capability flag.
+        if (!session.InputCapabilities.HoverSupported)
+        {
+            session.InputCapabilities.HoverSupported = true;
+            session.NotifyInputChanged();
+        }
         hover = e.GetPosition(this);
         DrawOverlay();
     }
@@ -297,14 +303,17 @@ public sealed partial class BoardCanvas : FrameworkElement
         }
         else
         {
+            var samples = e.GetStylusPoints(this);
             eraserGesture = e.StylusDevice.Inverted;
+            if ((eraserGesture || session.Tool != "Draw") && samples.Count > 0)
+                UpdateTelemetry(samples[^1]);
             BeginInput(point, true);
             if (down)
             {
                 CaptureStylus();
-                var samples = e.GetStylusPoints(this);
                 if (samples.Count > 0) AppendStylusSamples(samples);
             }
+            else eraserGesture = false;
         }
         e.Handled = true;
     }
@@ -369,22 +378,52 @@ public sealed partial class BoardCanvas : FrameworkElement
         switch(session.BarrelButtonAction){case "Pan":StartPan(e.GetPosition(this));CaptureStylus();break;case "Context menu":FinishStroke();ShowContext(e.GetPosition(this));break;}e.Handled=true;
     }
     protected override void OnStylusButtonUp(StylusButtonEventArgs e){base.OnStylusButtonUp(e);if(e.StylusButton.Guid==StylusPointProperties.TipButton.Id)return;if(panning){panning=false;ReleaseStylusCapture();Cursor=spaceHeld?Cursors.Hand:Cursors.Arrow;}e.Handled=true;}
-    private static double TiltValue(StylusPoint sample,StylusPointProperty property)
+    private static double ReadTilt(StylusPoint sample, StylusPointProperty property, bool supported)
     {
-        if(!sample.Description.HasProperty(property))return 0;var info=sample.Description.GetPropertyInfo(property);var value=sample.GetPropertyValue(property);double normalized;
-        if(info.Unit==StylusPointPropertyUnit.Degrees&&info.Resolution>0)normalized=value/info.Resolution/90d;
-        else if(info.Unit==StylusPointPropertyUnit.Radians&&info.Resolution>0)normalized=value/info.Resolution/(Math.PI/2);
-        else{var half=(info.Maximum-(double)info.Minimum)/2;normalized=half>0?(value-(info.Maximum+(double)info.Minimum)/2)/half:0;}return Math.Clamp(normalized,-1,1);
+        if (!supported) return 0;
+        var info = sample.Description.GetPropertyInfo(property);
+        var unit = info.Unit switch
+        {
+            StylusPointPropertyUnit.Degrees => TiltUnit.Degrees,
+            StylusPointPropertyUnit.Radians => TiltUnit.Radians,
+            _ => TiltUnit.Range
+        };
+        return PenPacket.NormalizeTilt(sample.GetPropertyValue(property), info.Minimum, info.Maximum, info.Resolution, unit);
     }
-    private void UpdateTelemetry(StylusPoint sample)
+
+    private PenPacket UpdateTelemetry(StylusPoint sample)
     {
-        var capabilities=session.InputCapabilities;capabilities.TiltXSupported=sample.Description.HasProperty(StylusPointProperties.XTiltOrientation);capabilities.TiltYSupported=sample.Description.HasProperty(StylusPointProperties.YTiltOrientation);capabilities.DeliveredSamples++;
-        session.LiveRawPressure=capabilities.PressureSupported?Math.Clamp(sample.PressureFactor,0,1):null;session.LivePressure=session.LiveRawPressure is {} raw?DrawingMath.CalibratedPressure(raw,session.ActivationPressure):null;session.LiveTilt=new(TiltValue(sample,StylusPointProperties.XTiltOrientation),TiltValue(sample,StylusPointProperties.YTiltOrientation));
-        telemetryPending=true;if(!telemetryTimer.IsEnabled)telemetryTimer.Start();
+        var capabilities = session.InputCapabilities;
+        capabilities.TiltXSupported = sample.Description.HasProperty(StylusPointProperties.XTiltOrientation);
+        capabilities.TiltYSupported = sample.Description.HasProperty(StylusPointProperties.YTiltOrientation);
+        var packet = new PenPacket(
+            PenPacket.NormalizePressure(capabilities.PressureSupported, sample.PressureFactor),
+            ReadTilt(sample, StylusPointProperties.XTiltOrientation, capabilities.TiltXSupported),
+            ReadTilt(sample, StylusPointProperties.YTiltOrientation, capabilities.TiltYSupported));
+        capabilities.DeliveredSamples++;
+        session.LiveRawPressure = packet.Pressure;
+        session.LivePressure = packet.Pressure is { } raw ? DrawingMath.CalibratedPressure(raw, session.ActivationPressure) : null;
+        session.LiveTilt = new Point(packet.TiltX, packet.TiltY);
+        telemetryPending = true;
+        if (!telemetryTimer.IsEnabled) telemetryTimer.Start();
+        return packet;
     }
+
     private void AppendStylusSamples(StylusPointCollection samples)
     {
-        if(!down||gestureTool!="Draw"||eraserGesture||stroke is null)return;var now=Stopwatch.GetTimestamp()/(double)Stopwatch.Frequency;var dt=Math.Clamp((now-lastTimestamp)/Math.Max(1,samples.Count),.0001,.05);for(int i=0;i<samples.Count;i++){var p=samples[i];UpdateTelemetry(p);var screen=new Point(p.X,p.Y);hover=screen;var world=WorldPoint(screen);var time=now-(samples.Count-1-i)*dt;var ip=new InkPoint(world.X,world.Y,session.InputCapabilities.PressureSupported?Math.Clamp(p.PressureFactor,0,1):1){RawPressure=session.InputCapabilities.PressureSupported?Math.Clamp(p.PressureFactor,0,1):null,TiltX=session.LiveTilt.X,TiltY=session.LiveTilt.Y,InputDeviceKey=session.InputDeviceKey};AppendInk(ip,time);}DrawOverlay();
+        if (!down || gestureTool != "Draw" || eraserGesture || stroke == null) return;
+        double now = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
+        double interval = Math.Clamp((now - lastTimestamp) / Math.Max(1, samples.Count), .0001, .05);
+        for (int index = 0; index < samples.Count && down; index++)
+        {
+            var sample = samples[index];
+            var packet = UpdateTelemetry(sample);
+            hover = new Point(sample.X, sample.Y);
+            var world = WorldPoint(hover.Value);
+            double timestamp = now - (samples.Count - 1 - index) * interval;
+            AppendInk(packet.ToInkPoint(world.X, world.Y, session.InputDeviceKey), timestamp);
+        }
+        DrawOverlay();
     }
     internal void BeginInput(Point screen,bool stylus)
     {

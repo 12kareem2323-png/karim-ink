@@ -40,6 +40,25 @@ Test("Unknown fields survive every model level",()=>{var root=JsonNode.Parse(Fil
 Test("Snapshot clones isolate mutable coordinates/color/settings",()=>{var b=BoardCodec.Read(fixture);var c=BoardCodec.Clone(b);c.Elements[0].Points[0].X=777;c.Elements[0].Color.R=.9;c.Elements[0].BrushSettings!.MaxWidth=10;Near(b.Elements[0].Points[0].X,12.5);Near(b.Elements[0].Color.R,.16);Near(b.Elements[0].BrushSettings!.MaxWidth,6);});
 Test("All ten brush defaults satisfy production validation",()=>{var b=new Board();foreach(var pen in BrushSettings.PenNames){var s=BrushSettings.Defaults(pen);b.Elements.Add(new(){Pen=pen,BrushSettings=s,Width=s.MaxWidth,Points=[new(10,10)]});}Assert(b.Elements.Count==10);BoardCodec.Validate(b);});
 Test("Pressure gamma width/opacity and activation endpoints",()=>{var s=new BrushSettings{MinWidth=1,MaxWidth=9,PressureGamma=2,MinOpacity=.2,MaxOpacity=.8,Opacity=.5};Near(s.Width(.5),3);Near(s.Alpha(.5),.175);Near(DrawingMath.CalibratedPressure(.1,.1),0);Near(DrawingMath.CalibratedPressure(.55,.1),.5);Near(DrawingMath.CalibratedPressure(1,.1),1);Near(DrawingMath.CalibratedPressure(-1,.1),0);s.PressureEnabled=false;Near(s.Width(.01),9);});
+Test("Pen packet handles different units and missing or invalid pressure", () =>
+{
+    Near(PenPacket.NormalizeTilt(4500, -9000, 9000, 100, TiltUnit.Degrees), .5);
+    Near(PenPacket.NormalizeTilt(-4500, -9000, 9000, 100, TiltUnit.Degrees), -.5);
+    Near(PenPacket.NormalizeTilt(1, -2, 2, 2 / Math.PI, TiltUnit.Radians), 1);
+    Near(PenPacket.NormalizeTilt(768, 0, 1024, 0, TiltUnit.Range), .5);
+    Near(PenPacket.NormalizeTilt(5, 5, 5, 0, TiltUnit.Range), 0);
+    Assert(PenPacket.NormalizePressure(false, .5) == null);
+    Assert(PenPacket.NormalizePressure(true, double.NaN) == null);
+    Near(PenPacket.NormalizePressure(true, 0)!.Value, 0);
+    Near(PenPacket.NormalizePressure(true, 1.1)!.Value, 1);
+    var packet = new PenPacket(.35, .5, -.25);
+    var point = packet.ToInkPoint(1.125, 2.25, "ink:test");
+    Near(point.X, 1.125);
+    Near(point.RawPressure!.Value, .35);
+    Near(point.TiltY, -.25);
+    Assert(point.InputDeviceKey == "ink:test");
+    Near(new PenPacket(null, 0, 0).ToInkPoint(1, 2, null).Pressure, 1);
+});
 Test("Pencil tilt and fountain velocity response",()=>{var e=new DrawingElement{Pen="Pencil",BrushSettings=new(){MinWidth=10,MaxWidth=10}};Near(BrushMetrics.Width(e,new(0,0)),10);Near(BrushMetrics.Width(e,new(0,0){TiltX=1}),27);e.Pen="Fountain";Near(BrushMetrics.Width(e,new(0,0){Velocity=2400}),4.5);});
 Test("Millimetre scale and exact endpoint independent of display zoom",()=>{var b=new Board{PointsPerMM=4,ScaleDenominator=5};Near(b.Millimetres(80),100);Near(b.DrawingPoints(100),80);var p=DrawingMath.FixedEndpoint(new(5,7),new(8,11),100,b.PointsPerMM,b.ScaleDenominator)!;Near(p.X,53);Near(p.Y,71);Near((p.Point-new Point(5,7)).Length,80);Assert(DrawingMath.FixedEndpoint(new(0,0),new(0,0),10,4,1)==null);Assert(DrawingMath.FixedEndpoint(new(0,0),new(1,0),double.NaN,4,1)==null);});
 Test("Held straight line correction keeps measured endpoints",()=>{var e=new DrawingElement{Points=Enumerable.Range(0,30).Select(i=>new InkPoint(i*5,Math.Sin(i)*.5,.2+i/100d)).ToList()};var result=DrawingMath.CorrectShape(e,1);Assert(result.Kind=="line");Assert(e.Kind=="stroke"&&e.Points.Count==30);Near(result.Points[0].Pressure,.2);Near(result.Points[^1].Pressure,.49);});
