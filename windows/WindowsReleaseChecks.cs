@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using PdfSharp.Drawing;
@@ -59,6 +60,44 @@ internal static class WindowsReleaseChecks
             p50Millis = timings[timings.Length / 2], p95Millis = timings[(int)(timings.Length * .95) - 1],
             scope = "Geometry fit only. Does not measure display refresh or input latency."
         }));
+    }
+
+    public static async Task CapturedPenAsync(MainWindow window)
+    {
+        await window.NewBoardAsync();
+        window.Activate();
+        var canvas = window.Canvas;
+        var session = window.Session;
+        session.Tool = "Draw";
+        session.SetPen("Fountain");
+        session.ShapeMode = InkShapeMode.Off;
+        session.InputCapabilities.PressureSupported = true;
+        var start = new Point(72, 96);
+        canvas.BeginInput(start, stylus: true);
+        try
+        {
+            Require(canvas.Cursor == Cursors.None, "Pen contact left the system cursor visible.");
+            Require(canvas.CaptureStylus() && canvas.IsMouseCaptured,
+                "WPF could not establish the synchronized capture used for a pen stroke.");
+            var samples = new StylusPointCollection
+            {
+                new StylusPoint(start.X, start.Y, .25f),
+                new StylusPoint(start.X + 55, start.Y + 12, .45f),
+                new StylusPoint(start.X + 115, start.Y + 28, .78f)
+            };
+            canvas.ContinuePenInput(new Point(start.X + 115, start.Y + 28), samples);
+            canvas.FinishStroke();
+            Require(session.Board.Elements is [{ Kind: "stroke", Points: [var first, _, var last] }] &&
+                    (last.Point - first.Point).Length > 10 &&
+                    first.RawPressure is > 0 and < .4 && last.RawPressure is > .7,
+                "The captured pen drag did not save several positions with different pressure.");
+            Require(canvas.Cursor == Cursors.Arrow && !canvas.IsMouseCaptured,
+                "The pen gesture did not release its cursor and capture.");
+        }
+        finally
+        {
+            canvas.FinishStroke();
+        }
     }
 
     public static async Task PdfAsync(MainWindow window, string output, Action<Window, string> capture)

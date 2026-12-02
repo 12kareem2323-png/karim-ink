@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -12,7 +13,7 @@ namespace KarimEldamatyWindows;
 internal sealed class CanvasRecording
 {
     private const int Width = 1280, Height = 720;
-    private readonly FrameworkElement canvas;
+    private readonly Func<FrameworkElement?> captureTarget;
     private readonly DispatcherTimer timer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(100) };
     private readonly Stopwatch clock = new();
     private readonly List<long> frameTimes = [];
@@ -28,9 +29,9 @@ internal sealed class CanvasRecording
     internal bool AudioActive => microphone is not null;
     internal event Action? LimitReached;
 
-    internal CanvasRecording(FrameworkElement canvas, Func<long> visualRevision)
+    internal CanvasRecording(Func<FrameworkElement?> captureTarget, Func<long> visualRevision)
     {
-        this.canvas = canvas;
+        this.captureTarget = captureTarget;
         this.visualRevision = visualRevision;
         timer.Tick += (_, _) => Capture();
     }
@@ -130,15 +131,20 @@ internal sealed class CanvasRecording
             LimitReached?.Invoke();
             return;
         }
-        if (captureError is not null || canvas.ActualWidth <= 0 || canvas.ActualHeight <= 0) return;
-        var revision = visualRevision();
+        if (captureError is not null) return;
+        var canvas = captureTarget();
+        bool canvasVisible = canvas is { IsVisible: true, ActualWidth: > 0, ActualHeight: > 0 };
+        // Keep the last teaching frame on screen while the library is open.
+        // The library can contain private notebooks, so it is never recorded.
+        if (!canvasVisible && frameTimes.Count != 0) return;
+        var revision = canvasVisible ? visualRevision() : -1;
         if (!force && revision == lastRevision) return;
 
         long timestamp = when ?? clock.ElapsedMilliseconds;
         if (frameTimes.Count != 0 && timestamp <= frameTimes[^1]) return;
         try
         {
-            var bitmap = CaptureFrame(canvas);
+            var bitmap = canvasVisible ? CaptureFrame(canvas!) : CaptureLessonSlate();
             lastRevision = revision;
             int number = frameTimes.Count;
             pending = Task.Run(() =>
@@ -169,6 +175,22 @@ internal sealed class CanvasRecording
             drawing.DrawRectangle(Brushes.White, null, new Rect(0, 0, Width, Height));
             var brush = new VisualBrush(canvas) { Stretch = Stretch.Fill, AutoLayoutContent = false };
             drawing.DrawRectangle(brush, null, new Rect((Width - width) / 2, (Height - height) / 2, width, height));
+        }
+        var bitmap = new RenderTargetBitmap(Width, Height, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(visual);
+        bitmap.Freeze();
+        return bitmap;
+    }
+
+    private static BitmapSource CaptureLessonSlate()
+    {
+        var visual = new DrawingVisual();
+        using (var drawing = visual.RenderOpen())
+        {
+            drawing.DrawRectangle(Brushes.WhiteSmoke, null, new Rect(0, 0, Width, Height));
+            var message = new FormattedText("Velin lesson", CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+                new Typeface("Segoe UI"), 48, Brushes.DimGray, 1);
+            drawing.DrawText(message, new Point((Width - message.Width) / 2, (Height - message.Height) / 2));
         }
         var bitmap = new RenderTargetBitmap(Width, Height, 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(visual);

@@ -1,5 +1,5 @@
-using System.ComponentModel;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -10,119 +10,183 @@ namespace KarimEldamatyWindows;
 public sealed partial class MainWindow
 {
     private CanvasRecording? recording;
-    private string? recordingDestination;
-    private bool recordingBusy;
-    private readonly TextBlock recordingLabel = new()
-    {
-        Visibility = Visibility.Collapsed, Foreground = Brushes.IndianRed, FontWeight = FontWeights.SemiBold,
-        FontSize = 12, Margin = new Thickness(7, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center
-    };
+    private Board? lessonRecordingBoard;
+    private string? recordingDestination, lastLessonRecording;
+    private bool recordingBusy, includeLessonMicrophone;
+    private readonly TextBlock recordingLabel = VelinChrome.Text("Record lesson", 12, bold: true);
     private readonly DispatcherTimer recordingBadgeTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private Button recordLessonButton = null!;
 
-    private Button recordingBadge = null!;
+    internal bool IsLessonRecording => recording is not null;
 
-    private Button BuildRecordingBadge()
+    private FrameworkElement BuildLessonRecordingControls()
     {
-        recordingLabel.Visibility = Visibility.Visible;
-        recordingBadge = VelinChrome.Button(recordingLabel, "Stop and save recording", () => _ = StopRecordingAsync(), "TileBrush");
-        recordingBadge.HorizontalAlignment = HorizontalAlignment.Right;
-        recordingBadge.VerticalAlignment = VerticalAlignment.Top;
-        recordingBadge.Margin = new Thickness(0, 55, 12, 0);
-        recordingBadge.Visibility = Visibility.Collapsed;
-        return recordingBadge;
+        var controls = VelinChrome.Row();
+        controls.Margin = new Thickness(6, 0, 3, 0);
+        var title = VelinChrome.Row();
+        var dot = new System.Windows.Shapes.Ellipse
+        {
+            Fill = Brushes.IndianRed, Width = 8, Height = 8, Margin = new Thickness(1, 0, 7, 0)
+        };
+        title.Children.Add(dot);
+        title.Children.Add(recordingLabel);
+        recordLessonButton = VelinChrome.Button(title, "Record lesson",
+            () => _ = ToggleLessonRecordingAsync(), "ActiveBrush");
+        controls.Children.Add(recordLessonButton);
+        var options = VelinChrome.Menu(null, null, "Lesson recording options", BuildRecordingMenu,
+            background: "TileBrush");
+        options.Padding = new Thickness(5, 4, 8, 4);
+        controls.Children.Add(options);
+        recordingBadgeTimer.Tick += (_, _) => RefreshRecordingControls();
+        RefreshRecordingControls();
+        return controls;
     }
 
     private void BuildRecordingMenu(ContextMenu menu)
     {
-        if (recordingBusy)
+        if (!recordingBusy && recording is null)
         {
-            menu.Items.Add(new MenuItem { Header = "Preparing recording…", IsEnabled = false });
-            return;
+            var microphone = new MenuItem
+            {
+                Header = "Include microphone in next recording",
+                IsCheckable = true,
+                IsChecked = includeLessonMicrophone
+            };
+            microphone.Click += (_, _) =>
+            {
+                includeLessonMicrophone = microphone.IsChecked;
+                RefreshRecordingControls();
+            };
+            menu.Items.Add(microphone);
         }
-        if (recording is not null)
-        {
+        else if (!recordingBusy)
             UI.Menu(menu, "Stop and save recording", () => _ = StopRecordingAsync());
-            return;
-        }
-        UI.Menu(menu, "Record canvas", () => _ = StartRecordingAsync(false));
-        UI.Menu(menu, "Record canvas and microphone", () => _ = StartRecordingAsync(true));
+
+        if (lastLessonRecording is { } saved && File.Exists(saved))
+            UI.Menu(menu, "Open last recording", () => OpenReplay(saved));
         UI.Menu(menu, "Open a recording…", () => _ = ChooseReplayAsync());
+        UI.Menu(menu, "OBS Studio controls…", ShowObsControls);
     }
 
-    private async Task StartRecordingAsync(bool withAudio)
+    private async Task ToggleLessonRecordingAsync()
     {
-        if (!editing || recording is not null || recordingBusy) return;
+        if (recordingBusy) return;
+        if (recording is not null)
+        {
+            await StopRecordingAsync();
+            return;
+        }
+
+        var name = editing ? Session.Board.Title : libraryFolder is { } folder ? ShortFolder(folder) : "Velin";
         var picker = new SaveFileDialog
         {
             Filter = "Velin recording|*.velinreplay", DefaultExt = ReplayProject.Extension, AddExtension = true,
-            FileName = UI.Safe(Session.Board.Title) + " recording.velinreplay"
+            FileName = UI.Safe(name) + " lesson.velinreplay"
         };
         if (picker.ShowDialog(this) != true) return;
 
-        recordingBusy = true;
-        try
-        {
-            var current = new CanvasRecording(Canvas, () => Canvas.VisualRevision);
-            await current.StartAsync(withAudio);
-            recording = current;
-            recordingDestination = picker.FileName;
-            current.LimitReached += () => _ = StopRecordingAsync();
-            recordingBadgeTimer.Tick += UpdateRecordingBadge;
-            recordingBadgeTimer.Start();
-            UpdateRecordingBadge(null, EventArgs.Empty);
-            recordingBadge.Visibility = Visibility.Visible;
-            UpdateEditorGlass();
-            Canvas.Focus();
-        }
+        try { await StartLessonRecordingAsync(picker.FileName, includeLessonMicrophone); }
         catch (Exception error)
         {
-            UI.Error(this, new InvalidOperationException(withAudio
-                ? $"Recording could not start. Check Windows microphone permissions or choose Record canvas. {error.Message}"
+            UI.Error(this, new InvalidOperationException(includeLessonMicrophone
+                ? $"Recording could not start. Check Windows microphone permissions or turn off the microphone. {error.Message}"
                 : error.Message, error));
         }
-        finally { recordingBusy = false; }
     }
 
-    private void UpdateRecordingBadge(object? sender, EventArgs args)
+    internal async Task StartLessonRecordingAsync(string destination, bool withAudio)
     {
-        if (recording is { } current)
-            recordingLabel.Text = $"● REC {current.Elapsed:h\\:mm\\:ss}" + (current.AudioActive ? " · Mic" : "");
+        if (recording is not null || recordingBusy) throw new InvalidOperationException("A recording is already active.");
+        recordingBusy = true;
+        RefreshRecordingControls();
+        try
+        {
+            var current = new CanvasRecording(() => editing ? Canvas : null, () => Canvas.VisualRevision);
+            await current.StartAsync(withAudio);
+            recording = current;
+            recordingDestination = destination;
+            lessonRecordingBoard = editing ? Session.Board : null;
+            current.LimitReached += () => _ = StopRecordingAsync();
+            recordingBadgeTimer.Start();
+            UpdateEditorGlass();
+            if (editing) Canvas.Focus();
+        }
+        finally
+        {
+            recordingBusy = false;
+            RefreshRecordingControls();
+        }
+    }
+
+    private void RefreshRecordingControls()
+    {
+        if (recordingBusy)
+            recordingLabel.Text = recording is null ? "Starting…" : "Saving…";
+        else if (recording is { } current)
+            recordingLabel.Text = "Stop  " + current.Elapsed.ToString(@"h\:mm\:ss") + (current.AudioActive ? " · Mic" : "");
+        else
+            recordingLabel.Text = includeLessonMicrophone ? "Record with mic" : "Record lesson";
+
+        recordLessonButton.IsEnabled = !recordingBusy;
+        string action = recording is null ? "Record lesson" : "Stop and save recording";
+        if (AutomationProperties.GetName(recordLessonButton) != action)
+            AutomationProperties.SetName(recordLessonButton, action);
+        recordLessonButton.ToolTip = action + " (Ctrl+Shift+R)";
     }
 
     private async Task<bool> StopRecordingAsync()
     {
         if (recordingBusy) return false;
-        if (recording is not { } current || recordingDestination is not { } destination) return true;
-        recordingBusy = true;
-        recordingBadgeTimer.Stop();
-        recordingBadgeTimer.Tick -= UpdateRecordingBadge;
-        recordingLabel.Text = "Saving recording…";
-        Canvas.FinishStroke();
-        var snapshot = BoardCodec.Clone(Session.Board);
-        snapshot.Notes = "";
-        snapshot.NotionURL = "";
-        snapshot.WhiteboardURL = "";
+        if (recording is null) return true;
         try
         {
-            var copies = await current.StopAsync(destination, snapshot);
-            var status = copies.Video is null ? "Replay saved. Open Recording to watch it." : "Replay and MP4 saved.";
+            var copies = await SaveLessonRecordingAsync();
+            var status = copies.Video is null ? "Replay saved. Open the recording to watch it." : "Replay and MP4 saved.";
             if (copies.Audio is not null) status += " Microphone audio saved as WAV.";
             SetStatus(status);
             return true;
         }
         catch (Exception error)
         {
-            await current.CancelAsync();
             UI.Error(this, error);
             return false;
+        }
+    }
+
+    internal async Task<(string? Video, string? Audio, ReplayEncoderProcess.Result? VideoInfo, string? VideoError)> SaveLessonRecordingAsync()
+    {
+        if (recordingBusy || recording is not { } current || recordingDestination is not { } destination)
+            throw new InvalidOperationException("There is no active lesson recording to save.");
+        recordingBusy = true;
+        recordingBadgeTimer.Stop();
+        RefreshRecordingControls();
+        try
+        {
+            Canvas.FinishStroke();
+            var source = editing ? Session.Board : lessonRecordingBoard;
+            var snapshot = source is null
+                ? new Board { Title = Path.GetFileNameWithoutExtension(destination) }
+                : BoardCodec.Clone(source);
+            snapshot.Notes = "";
+            snapshot.NotionURL = "";
+            snapshot.WhiteboardURL = "";
+            var copies = await current.StopAsync(destination, snapshot);
+            lastLessonRecording = destination;
+            return copies;
+        }
+        catch
+        {
+            await current.CancelAsync();
+            throw;
         }
         finally
         {
             recording = null;
             recordingDestination = null;
-            recordingBadge.Visibility = Visibility.Collapsed;
-            UpdateEditorGlass();
+            lessonRecordingBoard = null;
             recordingBusy = false;
+            UpdateEditorGlass();
+            RefreshRecordingControls();
         }
     }
 
