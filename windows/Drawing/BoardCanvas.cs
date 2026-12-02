@@ -45,6 +45,10 @@ public sealed partial class BoardCanvas : FrameworkElement
     private int resizeCorner=-1;
     private readonly List<Point> lasso = [];
     private bool down,panning,spaceHeld,eraserGesture,moved,held;
+    private enum PointerOwner { None, Mouse, Pen }
+    private PointerOwner pointerOwner;
+    private (int Tablet, int Pen)? contactPen;
+    private (int Tablet, int Pen)? lastPen;
     private string gestureTool="Draw";
     private double lastTimestamp;
     private bool eraserChanged,eraserCheckpointTaken;
@@ -76,7 +80,13 @@ public sealed partial class BoardCanvas : FrameworkElement
         holdTimer=new DispatcherTimer(DispatcherPriority.Input){Interval=TimeSpan.FromSeconds(InkShapeRecognizer.HoldSeconds)};holdTimer.Tick+=(_,_)=>CorrectHeldStroke();
         animationTimer=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(90)};animationTimer.Tick+=(_,_)=>AdvanceSymbolAnimation();
         telemetryTimer=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(33)};telemetryTimer.Tick+=(_,_)=>{telemetryTimer.Stop();if(telemetryPending){telemetryPending=false;session.NotifyInputChanged();}};
-        session.Changed+=SessionChanged;SizeChanged+=(_,_)=>Refresh();LostKeyboardFocus+=(_,_)=>FinishStroke();Unloaded+=(_,_)=>{FinishStroke();holdTimer.Stop();animationTimer.Stop();telemetryTimer.Stop();};
+        session.Changed += SessionChanged;
+        SizeChanged += (_, _) => Refresh();
+        LostKeyboardFocus += (_, _) => { spaceHeld = false; FinishPointerInteraction(); };
+        Unloaded += (_, _) => { FinishPointerInteraction(); holdTimer.Stop(); animationTimer.Stop(); telemetryTimer.Stop(); };
+        Stylus.SetIsPressAndHoldEnabled(this, false);
+        Stylus.SetIsFlicksEnabled(this, false);
+        Stylus.SetIsTapFeedbackEnabled(this, false);
         RenderOptions.SetEdgeMode(this,EdgeMode.Unspecified);RenderOptions.SetBitmapScalingMode(this,BitmapScalingMode.HighQuality);
     }
     protected override int VisualChildrenCount=>visuals.Count;
@@ -194,48 +204,118 @@ public sealed partial class BoardCanvas : FrameworkElement
     private void DrawRuler(DrawingContext dc){var r=new Rect(26,26,Math.Max(100,Math.Min(950,ActualWidth-52)),66);dc.DrawRoundedRectangle(new InkColor(.92,.96,1,.9).Brush(),new Pen(InkColor.Blue.Brush(.6),1),r,4,4);var mmToScreen=session.Board.DrawingPoints(1)*session.Zoom;var step=1d;while(step*mmToScreen<8)step*=10;for(var mm=0d;mm*mmToScreen<r.Width;mm+=step){var x=r.Left+mm*mmToScreen;var major=Math.Abs(mm/10-Math.Round(mm/10))<.001;dc.DrawLine(new Pen(InkColor.Blue.Brush(),1),new(x,r.Top),new(x,r.Top+(major?25:13)));if(major)BoardRenderer.DrawText(dc,BoardRenderer.Formatted(mm),new(x+2,r.Top+27),12,InkColor.Blue);}BoardRenderer.DrawText(dc,$"mm  •  scale 1:{BoardRenderer.Formatted(session.Board.ScaleDenominator)}",new(r.Left+10,r.Bottom-17),11,InkColor.Blue);}
     private void DrawProtractor(DrawingContext dc){var radius=Math.Max(50,Math.Min(190,Math.Min(ActualWidth,ActualHeight)/3));var center=new Point(ActualWidth/2,ActualHeight/2+radius/3);var path=new StreamGeometry();using(var g=path.Open()){g.BeginFigure(new(center.X-radius,center.Y),true,true);g.ArcTo(new(center.X+radius,center.Y),new(radius,radius),0,false,SweepDirection.Clockwise,true,false);}dc.DrawGeometry(InkColor.Teal.Brush(.1),new Pen(InkColor.Teal.Brush(.7),1),path);for(var degrees=0;degrees<=180;degrees+=5){var angle=degrees*Math.PI/180;var inner=radius-(degrees%10==0?20:10);dc.DrawLine(new Pen(InkColor.Teal.Brush(.7),1),new(center.X+Math.Cos(angle)*inner,center.Y-Math.Sin(angle)*inner),new(center.X+Math.Cos(angle)*radius,center.Y-Math.Sin(angle)*radius));if(degrees%30==0)BoardRenderer.DrawText(dc,degrees+"°",new(center.X+Math.Cos(angle)*(radius-38)-10,center.Y-Math.Sin(angle)*(radius-38)-8),12,InkColor.Teal);}dc.DrawEllipse(InkColor.Teal.Brush(),null,center,3,3);}
     private static Rect BoundsOf(IEnumerable<DrawingElement> elements){var r=Rect.Empty;foreach(var e in elements)r.Union(e.Bounds);return r;}
-    private bool IgnoreMouse(MouseEventArgs e) =>
-        e.StylusDevice is not null || IsStylusCaptured || Environment.TickCount64 < mouseSuppressionUntil;
+    // WPF synchronizes stylus and mouse capture. Capture flags cannot identify which
+    // physical input started a gesture.
+    private bool IgnoreMouse(MouseEventArgs e) => e.StylusDevice is not null || pointerOwner == PointerOwner.Pen;
 
-    private bool PenTouchPriority => IsStylusCaptured ||
+    private bool PenTouchPriority => pointerOwner == PointerOwner.Pen ||
         session.PenActive && Environment.TickCount64 - lastPenPacket <= 650;
 
     protected override void OnMouseDown(MouseButtonEventArgs e)
     {
-        base.OnMouseDown(e);if(IgnoreMouse(e)){e.Handled=true;return;}Focus();var p=e.GetPosition(this);
-        if(e.ChangedButton==MouseButton.Middle||e.ChangedButton==MouseButton.Left&&spaceHeld){StartPan(p);CaptureMouse();e.Handled=true;return;}
-        if(e.ChangedButton==MouseButton.Right){ShowContext(p);e.Handled=true;return;}
-        if(e.ChangedButton!=MouseButton.Left)return;if(e.ClickCount==2&&session.Tool=="Select"){var target=Hit(WorldPoint(p));if(target?.Kind=="text"){EditText(target.Points[0].Point,target);e.Handled=true;return;}}
-        if (TryDragGuide(p)) { CaptureMouse(); e.Handled = true; return; }
-        BeginInput(p,false);if(down)CaptureMouse();e.Handled=true;
+        base.OnMouseDown(e);
+        if (IgnoreMouse(e) || Environment.TickCount64 < mouseSuppressionUntil)
+        {
+            e.Handled = true;
+            return;
+        }
+        Focus();
+        var point = e.GetPosition(this);
+        if (e.ChangedButton == MouseButton.Middle || e.ChangedButton == MouseButton.Left && spaceHeld)
+        {
+            StartPan(point, PointerOwner.Mouse);
+            CaptureMouse();
+        }
+        else if (e.ChangedButton == MouseButton.Right) ShowContext(point);
+        else if (e.ChangedButton == MouseButton.Left)
+        {
+            if (e.ClickCount == 2 && session.Tool == "Select" && Hit(WorldPoint(point)) is { Kind: "text" } text)
+                EditText(text.Points[0].Point, text);
+            else if (TryDragGuide(point))
+            {
+                pointerOwner = PointerOwner.Mouse;
+                CaptureMouse();
+            }
+            else
+            {
+                BeginInput(point, stylus: false);
+                if (down) CaptureMouse();
+            }
+        }
+        else return;
+        e.Handled = true;
     }
+
     protected override void OnMouseMove(MouseEventArgs e)
     {
-        base.OnMouseMove(e);if(IgnoreMouse(e))return;var p=e.GetPosition(this);hover=p;if(panning){UpdatePan(p);return;}if(GuideDragging){DragGuide(p);return;}if(down&&e.LeftButton==MouseButtonState.Pressed)MoveInput(p,null);else DrawOverlay();
+        base.OnMouseMove(e);
+        if (IgnoreMouse(e)) return;
+        var point = e.GetPosition(this);
+        hover = point;
+        if (panning) UpdatePan(point);
+        else if (GuideDragging) DragGuide(point);
+        else if (down && e.LeftButton == MouseButtonState.Pressed) MoveInput(point, null);
+        else DrawOverlay();
     }
-    protected override void OnMouseUp(MouseButtonEventArgs e){base.OnMouseUp(e);if(e.StylusDevice is not null||IsStylusCaptured)return;if(GuideDragging){guideHandle=GuideHandle.None;ReleaseMouseCapture();e.Handled=true;return;}if(panning){panning=false;ReleaseMouseCapture();return;}if(e.ChangedButton==MouseButton.Left&&down){MoveInput(e.GetPosition(this),null);FinishStroke();ReleaseMouseCapture();e.Handled=true;}}
-    protected override void OnLostMouseCapture(MouseEventArgs e){base.OnLostMouseCapture(e);if(IsStylusCaptured)return;guideHandle=GuideHandle.None;if(down)FinishStroke();panning=false;}
-    protected override void OnMouseLeave(MouseEventArgs e){base.OnMouseLeave(e);hover=null;DrawOverlay();}
-    protected override void OnMouseWheel(MouseWheelEventArgs e){base.OnMouseWheel(e);FinishStroke();if(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)){session.Offset=new(session.Offset.X+e.Delta*.5,session.Offset.Y);session.NotifyViewChanged();}else ZoomAt(e.GetPosition(this),Math.Pow(1.15,e.Delta/120d));e.Handled=true;}
+
+    protected override void OnMouseUp(MouseButtonEventArgs e)
+    {
+        base.OnMouseUp(e);
+        if (e.StylusDevice is not null || pointerOwner != PointerOwner.Mouse) return;
+        if (e.ChangedButton != MouseButton.Left && !(panning && e.ChangedButton == MouseButton.Middle)) return;
+        if (down) MoveInput(e.GetPosition(this), null);
+        FinishPointerInteraction();
+        e.Handled = true;
+    }
+
+    protected override void OnLostMouseCapture(MouseEventArgs e)
+    {
+        base.OnLostMouseCapture(e);
+        if (ReferenceEquals(e.OriginalSource, this) && pointerOwner != PointerOwner.None && !IsMouseCaptured)
+            FinishPointerInteraction();
+    }
+
+    protected override void OnMouseLeave(MouseEventArgs e)
+    {
+        base.OnMouseLeave(e);
+        hover = null;
+        DrawOverlay();
+    }
+
+    protected override void OnMouseWheel(MouseWheelEventArgs e)
+    {
+        base.OnMouseWheel(e);
+        FinishPointerInteraction();
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+        {
+            session.Offset = new(session.Offset.X + e.Delta * .5, session.Offset.Y);
+            session.NotifyViewChanged();
+        }
+        else ZoomAt(e.GetPosition(this), Math.Pow(1.15, e.Delta / 120d));
+        e.Handled = true;
+    }
+
+    private static (int, int) PenIdentity(StylusDevice pen) => (pen.TabletDevice.Id, pen.Id);
+
     private void ActivatePen(StylusDevice device)
     {
         if (device.TabletDevice.Type == TabletDeviceType.Touch) return;
         var tablet = device.TabletDevice;
-        var runtime = $"{tablet.Id}:{device.Id}";
+        var identity = PenIdentity(device);
         lastPenPacket = Environment.TickCount64;
-        bool changedDevice = session.InputCapabilities.RuntimeDeviceId != runtime;
+        bool changedDevice = lastPen != identity;
         bool entering = !session.PenActive;
-        if ((entering || changedDevice) && down) FinishStroke();
         session.PenActive = true;
         if (changedDevice)
         {
+            lastPen = identity;
             var hardware = tablet.TabletHardwareCapabilities;
             var properties = tablet.SupportedStylusPointProperties;
             session.InputCapabilities = new()
             {
                 DeviceName = tablet.Name, PenName = device.Name,
                 DeviceKey = PenInputCapabilities.ProfileKey(tablet.ProductId, tablet.Name, device.Name),
-                RuntimeDeviceId = runtime,
+                RuntimeDeviceId = $"{identity.Item1}:{identity.Item2}",
                 IdentitySource = string.IsNullOrWhiteSpace(tablet.ProductId)
                     ? "Driver name fallback; identical devices may share a profile" : "Driver product identifier and names",
                 PressureSupported = hardware.HasFlag(TabletHardwareCapabilities.SupportsPressure),
@@ -256,16 +336,28 @@ public sealed partial class BoardCanvas : FrameworkElement
         }
     }
 
+    private bool CanReceivePen(StylusDevice pen) =>
+        pen.TabletDevice.Type != TabletDeviceType.Touch &&
+        pointerOwner != PointerOwner.Mouse &&
+        (contactPen is null || contactPen == PenIdentity(pen));
+
     protected override void OnStylusInRange(StylusEventArgs e)
     {
         base.OnStylusInRange(e);
-        ActivatePen(e.StylusDevice);
+        if (CanReceivePen(e.StylusDevice)) ActivatePen(e.StylusDevice);
     }
 
     protected override void OnStylusInAirMove(StylusEventArgs e)
     {
         base.OnStylusInAirMove(e);
-        if (e.StylusDevice.TabletDevice.Type == TabletDeviceType.Touch || IsMouseCaptured || down || panning) return;
+        if (!CanReceivePen(e.StylusDevice)) return;
+        if (panning && pointerOwner == PointerOwner.Pen)
+        {
+            UpdatePan(e.GetPosition(this));
+            e.Handled = true;
+            return;
+        }
+        if (pointerOwner != PointerOwner.None) return;
         ActivatePen(e.StylusDevice);
         // Some screenless tablets send hover even without the capability flag.
         if (!session.InputCapabilities.HoverSupported)
@@ -280,8 +372,8 @@ public sealed partial class BoardCanvas : FrameworkElement
     protected override void OnStylusOutOfRange(StylusEventArgs e)
     {
         base.OnStylusOutOfRange(e);
-        if (!session.PenActive || session.InputCapabilities.RuntimeDeviceId != $"{e.StylusDevice.TabletDevice.Id}:{e.StylusDevice.Id}") return;
-        if (!IsMouseCaptured) FinishStroke();
+        if (!CanReceivePen(e.StylusDevice) || !session.PenActive || lastPen != PenIdentity(e.StylusDevice)) return;
+        if (pointerOwner == PointerOwner.Pen) FinishPointerInteraction();
         session.PenActive = false;
         session.LivePressure = session.LiveRawPressure = null;
         session.NotifyInputChanged();
@@ -292,92 +384,124 @@ public sealed partial class BoardCanvas : FrameworkElement
     protected override void OnStylusDown(StylusDownEventArgs e)
     {
         base.OnStylusDown(e);
-        if (e.StylusDevice.TabletDevice.Type == TabletDeviceType.Touch) return;
-        Focus();
+        if (!CanReceivePen(e.StylusDevice)) return;
         ActivatePen(e.StylusDevice);
-        mouseSuppressionUntil = Environment.TickCount64 + 160;
+        mouseSuppressionUntil = lastPenPacket + 160;
+        e.Handled = true;
+        if (pointerOwner == PointerOwner.Pen) return;
+        Focus();
         var point = e.GetPosition(this);
-        if (TryDragGuide(point))
-        {
-            CaptureStylus();
-        }
+        if (spaceHeld) StartPan(point, PointerOwner.Pen);
+        else if (TryDragGuide(point)) pointerOwner = PointerOwner.Pen;
         else
         {
             var samples = e.GetStylusPoints(this);
             eraserGesture = e.StylusDevice.Inverted;
             if ((eraserGesture || session.Tool != "Draw") && samples.Count > 0)
                 UpdateTelemetry(samples[^1]);
-            BeginInput(point, true);
-            if (down)
+            BeginInput(point, stylus: true);
+            if (!down)
             {
-                CaptureStylus();
-                if (samples.Count > 0) AppendStylusSamples(samples);
+                eraserGesture = false;
+                return;
             }
-            else eraserGesture = false;
+            if (samples.Count > 0) AppendStylusSamples(samples);
         }
-        e.Handled = true;
+        contactPen = PenIdentity(e.StylusDevice);
+        CaptureStylus();
     }
 
     protected override void OnStylusMove(StylusEventArgs e)
     {
         base.OnStylusMove(e);
-        if (e.StylusDevice.TabletDevice.Type == TabletDeviceType.Touch || IsMouseCaptured) return;
-        lastPenPacket = Environment.TickCount64;
-        if (!session.PenActive) ActivatePen(e.StylusDevice);
-        hover = e.GetPosition(this);
-        if (panning) UpdatePan(hover.Value);
-        else if (GuideDragging) DragGuide(hover.Value);
-        else
+        if (!CanReceivePen(e.StylusDevice)) return;
+        ActivatePen(e.StylusDevice);
+        ContinuePenInput(e.GetPosition(this), e.GetStylusPoints(this));
+        e.Handled = true;
+    }
+
+    internal void ContinuePenInput(Point point, StylusPointCollection samples)
+    {
+        if (pointerOwner == PointerOwner.Mouse) return;
+        hover = point;
+        if (panning) UpdatePan(point);
+        else if (GuideDragging) DragGuide(point);
+        else if (down)
         {
-            var samples = e.GetStylusPoints(this);
-            if (down)
-            {
-                mouseSuppressionUntil = lastPenPacket + 160;
-                if (gestureTool == "Draw" && !eraserGesture) AppendStylusSamples(samples);
-                else
-                {
-                    if (samples.Count > 0) UpdateTelemetry(samples[^1]);
-                    MoveInput(hover.Value, null);
-                }
-            }
+            mouseSuppressionUntil = Environment.TickCount64 + 160;
+            if (gestureTool == "Draw" && !eraserGesture) AppendStylusSamples(samples);
             else
             {
                 if (samples.Count > 0) UpdateTelemetry(samples[^1]);
-                DrawOverlay();
+                MoveInput(point, null);
             }
         }
-        e.Handled = true;
+        else
+        {
+            if (samples.Count > 0) UpdateTelemetry(samples[^1]);
+            DrawOverlay();
+        }
     }
 
     protected override void OnStylusUp(StylusEventArgs e)
     {
         base.OnStylusUp(e);
-        if (e.StylusDevice.TabletDevice.Type == TabletDeviceType.Touch) return;
-        if (GuideDragging && !IsMouseCaptured) guideHandle = GuideHandle.None;
-        else if (down && !IsMouseCaptured && session.PenActive)
+        if (!CanReceivePen(e.StylusDevice)) return;
+        if (pointerOwner == PointerOwner.Pen)
         {
-            if (gestureTool == "Draw" && !eraserGesture) AppendStylusSamples(e.GetStylusPoints(this));
-            else MoveInput(e.GetPosition(this), null);
-            FinishStroke();
+            if (down)
+            {
+                if (gestureTool == "Draw" && !eraserGesture) AppendStylusSamples(e.GetStylusPoints(this));
+                else MoveInput(e.GetPosition(this), null);
+            }
+            FinishPointerInteraction();
         }
-        if (!IsMouseCaptured) panning = false;
-        ReleaseStylusCapture();
-        if (!session.InputCapabilities.HoverSupported)
-        {
-            session.PenActive = false;
-            session.LivePressure = session.LiveRawPressure = null;
-            session.NotifyInputChanged();
-        }
+        session.LivePressure = session.LiveRawPressure = null;
+        if (!session.InputCapabilities.HoverSupported) session.PenActive = false;
+        session.NotifyInputChanged();
+        DrawOverlay();
         mouseSuppressionUntil = Environment.TickCount64 + 160;
         e.Handled = true;
     }
-    protected override void OnLostStylusCapture(StylusEventArgs e){base.OnLostStylusCapture(e);guideHandle=GuideHandle.None;if(down)FinishStroke();panning=false;}
+
+    protected override void OnLostStylusCapture(StylusEventArgs e)
+    {
+        base.OnLostStylusCapture(e);
+        if (ReferenceEquals(e.OriginalSource, this) && !IsMouseCaptured &&
+            pointerOwner == PointerOwner.Pen && CanReceivePen(e.StylusDevice))
+            FinishPointerInteraction();
+    }
+
     protected override void OnStylusButtonDown(StylusButtonEventArgs e)
     {
-        base.OnStylusButtonDown(e);if(e.StylusDevice.TabletDevice.Type==TabletDeviceType.Touch||e.StylusButton.Guid==StylusPointProperties.TipButton.Id)return;ActivatePen(e.StylusDevice);session.InputCapabilities.BarrelButtonObserved=true;session.NotifyInputChanged();
-        switch(session.BarrelButtonAction){case "Pan":StartPan(e.GetPosition(this));CaptureStylus();break;case "Context menu":FinishStroke();ShowContext(e.GetPosition(this));break;}e.Handled=true;
+        base.OnStylusButtonDown(e);
+        if (!CanReceivePen(e.StylusDevice) || e.StylusButton.Guid != StylusPointProperties.BarrelButton.Id) return;
+        ActivatePen(e.StylusDevice);
+        session.InputCapabilities.BarrelButtonObserved = true;
+        session.NotifyInputChanged();
+        switch (session.BarrelButtonAction)
+        {
+            case "Pan":
+                StartPan(e.GetPosition(this), PointerOwner.Pen);
+                contactPen = PenIdentity(e.StylusDevice);
+                CaptureStylus();
+                break;
+            case "Context menu":
+                FinishPointerInteraction();
+                ShowContext(e.GetPosition(this));
+                break;
+        }
+        e.Handled = true;
     }
-    protected override void OnStylusButtonUp(StylusButtonEventArgs e){base.OnStylusButtonUp(e);if(e.StylusButton.Guid==StylusPointProperties.TipButton.Id)return;if(panning){panning=false;ReleaseStylusCapture();Cursor=spaceHeld?Cursors.Hand:Cursors.Arrow;}e.Handled=true;}
+
+    protected override void OnStylusButtonUp(StylusButtonEventArgs e)
+    {
+        base.OnStylusButtonUp(e);
+        if (!CanReceivePen(e.StylusDevice) || e.StylusButton.Guid != StylusPointProperties.BarrelButton.Id) return;
+        if (panning && pointerOwner == PointerOwner.Pen) FinishPointerInteraction();
+        e.Handled = true;
+    }
+
     private static double ReadTilt(StylusPoint sample, StylusPointProperty property, bool supported)
     {
         if (!supported) return 0;
@@ -427,11 +551,11 @@ public sealed partial class BoardCanvas : FrameworkElement
     }
     internal void BeginInput(Point screen,bool stylus)
     {
-        if (down) FinishStroke();
+        if (pointerOwner != PointerOwner.None) FinishPointerInteraction();
         var start = WorldPoint(screen);
         if (session.Board.IsNotebook && !Page.Contains(start)) return;
         startScreen=screen;startWorld=lastWorld=start;lastTimestamp=Stopwatch.GetTimestamp()/(double)Stopwatch.Frequency;gestureTool=eraserGesture?"Eraser":session.Tool;down=true;moved=false;held=false;resizeCorner=-1;hover=screen;rawSamples.Clear();inkPositions.Clear();filter.Reset();lasso.Clear();stroke=preview=null;selectionPreview=originalSelection=null;
-        if(!stylus){session.PenActive=false;session.LivePressure=session.LiveRawPressure=null;session.LiveTilt=default;session.InputDeviceKey=null;session.InputCapabilities=new();session.NotifyInputChanged();}
+        if(!stylus){lastPen=null;session.PenActive=false;session.LivePressure=session.LiveRawPressure=null;session.LiveTilt=default;session.InputDeviceKey=null;session.InputCapabilities=new();session.NotifyInputChanged();}
         if(gestureTool is not ("Select" or "Lasso")&&session.SelectedIds.Count>0){session.SelectedIds.Clear();session.NotifyViewChanged();}
         if (gestureTool == "Draw" && !eraserGesture && session.PendingSymbolId is { } symbol)
         {
@@ -442,6 +566,7 @@ public sealed partial class BoardCanvas : FrameworkElement
             return;
         }
         if(gestureTool=="Text"){down=false;if(TextRequested is not null)TextRequested(Snap(startWorld.Value));else EditText(Snap(startWorld.Value));return;}
+        pointerOwner = stylus ? PointerOwner.Pen : PointerOwner.Mouse;
         if(gestureTool=="Select"){
             selectionBounds=BoundsOf(session.Board.Elements.Where(e=>session.SelectedIds.Contains(e.Id)));if(!selectionBounds.IsEmpty)resizeCorner=Array.FindIndex(DrawingMath.Corners(selectionBounds),p=>(ScreenPoint(p)-screen).Length<=10);
             var hit=Hit(startWorld.Value);if(resizeCorner>=0){originalSelection=session.Board.Elements.Where(e=>session.SelectedIds.Contains(e.Id)&&!e.Locked).Select(BoardCodec.Clone).ToList();selectionPreview=originalSelection.Select(BoardCodec.Clone).ToList();}
@@ -452,6 +577,7 @@ public sealed partial class BoardCanvas : FrameworkElement
         if(gestureTool=="Eraser"){eraserChanged=eraserCheckpointTaken=false;lastEraserPoint=null;Erase(startWorld.Value);return;}
         lockedGuideEdge = gestureTool is "Draw" or "Line" or "Arrow" or "Dimension" ? GuideAt(start) : null;
         var first = lockedGuideEdge is { } edge ? OnPage(edge.Project(start)) : gestureTool == "Draw" ? start : Snap(start);startWorld=lastWorld=first;stroke=new(){Kind=Kind(gestureTool),Color=session.Color,Pen=session.Pen,Width=session.Settings.MaxWidth,BrushSettings=BoardCodec.Clone(session.Settings),Dash=session.Dash,Fill=session.FillShapes};
+        RefreshInputCursor();
         if(gestureTool=="Draw"){
             activeInk=new();if(stroke.Pen=="Highlighter")activeInk.Opacity=stroke.EffectiveBrushSettings.Opacity*stroke.EffectiveBrushSettings.MaxOpacity;using(var dc=ink.RenderOpen())dc.DrawDrawing(activeInk);if(!stylus)AppendInk(new(first.X,first.Y),lastTimestamp);holdAnchor=first;holdTimer.Stop();if(session.ShapeMode==InkShapeMode.Hold)holdTimer.Start();
         }else{stroke.Points=[new(first.X,first.Y),new(first.X,first.Y)];preview=stroke;DrawPreview();}
@@ -566,7 +692,50 @@ public sealed partial class BoardCanvas : FrameworkElement
         }
         ClearGesture();Refresh();
     }
-    private void ClearGesture(){down=false;lockedGuideEdge=null;stroke=preview=null;selectionPreview=originalSelection=null;startWorld=lastWorld=null;lasso.Clear();rawSamples.Clear();inkPositions.Clear();held=false;eraserGesture=false;holdTimer.Stop();activeInk=new();using(ink.RenderOpen()){}DrawPreview();DrawOverlay();}
+    private void ClearGesture()
+    {
+        down = false;
+        lockedGuideEdge = null;
+        stroke = preview = null;
+        selectionPreview = originalSelection = null;
+        startWorld = lastWorld = null;
+        lasso.Clear();
+        rawSamples.Clear();
+        inkPositions.Clear();
+        held = eraserGesture = false;
+        holdTimer.Stop();
+        activeInk = new();
+        using (ink.RenderOpen()) { }
+        EndPointerCapture();
+        DrawPreview();
+        DrawOverlay();
+    }
+
+    private void FinishPointerInteraction()
+    {
+        if (down) FinishStroke();
+        else EndPointerCapture();
+    }
+
+    private void EndPointerCapture()
+    {
+        var previousOwner = pointerOwner;
+        pointerOwner = PointerOwner.None;
+        contactPen = null;
+        panning = false;
+        guideHandle = GuideHandle.None;
+        RefreshInputCursor();
+        if (previousOwner == PointerOwner.None) return;
+        // Stylus capture uses the same underlying mouse capture in WPF.
+        if (IsMouseCaptured) ReleaseMouseCapture();
+        else if (IsStylusCaptured) ReleaseStylusCapture();
+    }
+
+    private void RefreshInputCursor()
+    {
+        Cursor = down && stroke is not null ? Cursors.None :
+            panning || spaceHeld ? Cursors.Hand : Cursors.Arrow;
+    }
     private void Erase(Point p)
     {
         var radius=StrokeEraser.PressureRadius(session.EraserRadius,session.LivePressure,session.Zoom);
@@ -612,15 +781,23 @@ public sealed partial class BoardCanvas : FrameworkElement
         return new(start.X + Math.Cos(angle) * offset.Length, start.Y + Math.Sin(angle) * offset.Length);
     }
     private static string Kind(string tool)=>tool switch{"Line"=>"line","Arrow"=>"arrow","Rectangle"=>"rectangle","Circle" or "Ellipse"=>"ellipse","Triangle"=>"triangle","Arc"=>"arc","Dimension"=>"dimension",_=>"stroke"};
-    private void StartPan(Point screen){FinishStroke();panning=true;startScreen=screen;panOrigin=session.Offset;Cursor=Cursors.Hand;}
+    private void StartPan(Point screen, PointerOwner owner)
+    {
+        FinishPointerInteraction();
+        pointerOwner = owner;
+        panning = true;
+        startScreen = screen;
+        panOrigin = session.Offset;
+        RefreshInputCursor();
+    }
     private void UpdatePan(Point screen){var delta=screen-startScreen;session.Offset=panOrigin+delta;session.NotifyViewChanged();}
-    protected override void OnTouchDown(TouchEventArgs e){base.OnTouchDown(e);if(PenTouchPriority){e.Handled=true;return;}FinishStroke();touches[e.TouchDevice.Id]=e.GetTouchPoint(this).Position;e.TouchDevice.Capture(this);ResetTouchGesture();e.Handled=true;}
+    protected override void OnTouchDown(TouchEventArgs e){base.OnTouchDown(e);if(PenTouchPriority){e.Handled=true;return;}FinishPointerInteraction();touches[e.TouchDevice.Id]=e.GetTouchPoint(this).Position;e.TouchDevice.Capture(this);ResetTouchGesture();e.Handled=true;}
     protected override void OnTouchMove(TouchEventArgs e){base.OnTouchMove(e);if(PenTouchPriority){e.Handled=true;return;}if(!touches.ContainsKey(e.TouchDevice.Id))return;touches[e.TouchDevice.Id]=e.GetTouchPoint(this).Position;var pts=touches.Values.ToArray();var center=new Point(pts.Average(p=>p.X),pts.Average(p=>p.Y));if(pts.Length>=2){var distance=(pts[0]-pts[1]).Length;var factor=touchDistance>.1?Math.Clamp(distance/touchDistance,.5,2):1;var world=WorldPoint(touchCenter);session.Zoom=Math.Clamp(session.Zoom*factor,.02,40);session.Offset=new(center.X-world.X*session.Zoom,center.Y-world.Y*session.Zoom);touchDistance=distance;}else session.Offset+=center-touchCenter;touchCenter=center;session.NotifyViewChanged();e.Handled=true;}
     protected override void OnTouchUp(TouchEventArgs e){base.OnTouchUp(e);touches.Remove(e.TouchDevice.Id);e.TouchDevice.Capture(null);ResetTouchGesture();e.Handled=true;}
     private void ResetTouchGesture(){var pts=touches.Values.ToArray();if(pts.Length==0)return;touchCenter=new(pts.Average(p=>p.X),pts.Average(p=>p.Y));touchDistance=pts.Length>=2?(pts[0]-pts[1]).Length:0;}
     protected override void OnKeyDown(KeyEventArgs e)
     {
-        base.OnKeyDown(e);if(e.Key==Key.Space){spaceHeld=true;Cursor=Cursors.Hand;e.Handled=true;return;}if(e.Key==Key.Escape){ClearGesture();session.SelectedIds.Clear();Refresh();e.Handled=true;return;}
+        base.OnKeyDown(e);if(e.Key==Key.Space){spaceHeld=true;RefreshInputCursor();e.Handled=true;return;}if(e.Key==Key.Escape){ClearGesture();session.SelectedIds.Clear();Refresh();e.Handled=true;return;}
         if(Keyboard.Modifiers.HasFlag(ModifierKeys.Control)){
             switch(e.Key){case Key.Z:FinishStroke();if(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))session.Redo();else session.Undo();break;case Key.Y:FinishStroke();session.Redo();break;case Key.A:session.SelectAll();break;case Key.D:FinishStroke();session.DuplicateSelection();break;case Key.V:FinishStroke();Paste();break;case Key.OemPlus:case Key.Add:ZoomAt(new(ActualWidth/2,ActualHeight/2),1.2);break;case Key.OemMinus:case Key.Subtract:ZoomAt(new(ActualWidth/2,ActualHeight/2),1/1.2);break;case Key.D0:FitBoard();break;default:return;}e.Handled=true;return;
         }
@@ -628,7 +805,7 @@ public sealed partial class BoardCanvas : FrameworkElement
         if((e.Key is Key.Left or Key.Right or Key.Up or Key.Down)&&session.SelectedIds.Count>0){var step=Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)?10d:1d;var dx=e.Key==Key.Left?-step:e.Key==Key.Right?step:0;var dy=e.Key==Key.Up?-step:e.Key==Key.Down?step:0;session.Checkpoint();foreach(var item in session.Board.Elements.Where(x=>session.SelectedIds.Contains(x.Id)&&!x.Locked))item.Translate(dx,dy);session.NotifyChanged();e.Handled=true;return;}
         var tool=e.Key switch{Key.V=>"Select",Key.L=>"Line",Key.B=>"Draw",Key.E=>"Eraser",Key.T=>"Text",_=>null};if(tool is not null){FinishStroke();session.Tool=tool;session.NotifyViewChanged();e.Handled=true;}
     }
-    protected override void OnKeyUp(KeyEventArgs e){base.OnKeyUp(e);if(e.Key==Key.Space){spaceHeld=false;Cursor=Cursors.Arrow;e.Handled=true;}}
+    protected override void OnKeyUp(KeyEventArgs e){base.OnKeyUp(e);if(e.Key==Key.Space){spaceHeld=false;RefreshInputCursor();e.Handled=true;}}
     private void EditText(Point world,DrawingElement? existing=null)
     {
         if(existing?.Locked==true)return;var screen=ScreenPoint(world);var box=new TextBox{Text=existing?.Text??"",FontSize=Math.Clamp((existing?.FontSize??24)*session.Zoom,12,48),MinWidth=230,MinHeight=80,MaxWidth=700,AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,Padding=new(9),BorderThickness=new(2),BorderBrush=InkColor.Blue.Brush()};var popup=new Popup{Child=box,PlacementTarget=this,Placement=PlacementMode.Relative,HorizontalOffset=Math.Clamp(screen.X,0,Math.Max(0,ActualWidth-240)),VerticalOffset=Math.Clamp(screen.Y,0,Math.Max(0,ActualHeight-100)),StaysOpen=false,IsOpen=true};var completed=false;
@@ -653,7 +830,7 @@ public sealed partial class BoardCanvas : FrameworkElement
             } else if(e.Data.GetData(DataFormats.FileDrop) is string[] files) {
                 foreach(var file in files) {
                     var extension=Path.GetExtension(file).ToLowerInvariant();
-                    if(extension is ".engboard" or ".pdf") {if(FileDropRequested is not null)FileDropRequested(file);else session.Status("Use File → Open to import this document.");}
+                    if(extension is ".engboard" or ".pdf" or ".pptx" or ".velinreplay") {if(FileDropRequested is not null)FileDropRequested(file);else session.Status("Use File → Open to import this document.");}
                     else if(new[]{".png",".jpg",".jpeg",".bmp",".gif",".tif",".tiff"}.Contains(extension)){var info=new FileInfo(file);if(info.Length>BoardCodec.MaximumBytes)throw new InvalidDataException("Image exceeds the 256 MB limit.");AddImage(File.ReadAllBytes(file),at);at+=new Vector(24,24);}
                 }
             }

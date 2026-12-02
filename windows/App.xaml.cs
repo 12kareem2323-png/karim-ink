@@ -28,7 +28,8 @@ public partial class App : Application
             return;
         }
         if (e.Args.Contains("--safe-graphics")) RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
-        var arguments = e.Args.Where(argument => argument != "--safe-graphics").ToArray();
+        bool startWindowed = e.Args.Contains("--windowed");
+        var arguments = e.Args.Where(argument => argument is not ("--safe-graphics" or "--windowed")).ToArray();
         bool launchOnly = arguments.FirstOrDefault() == "--launch-check";
         bool checking = launchOnly || arguments.FirstOrDefault() == "--self-test";
         if(checking)TestDataDirectory=Path.Combine(Path.GetTempPath(),"Karim-Windows-SelfTest-"+Guid.NewGuid().ToString("N"));
@@ -42,7 +43,9 @@ public partial class App : Application
             Shutdown(); return;
         }
         var isolation = checking ? Path.Combine(TestDataDirectory!,"Boards") : null;
-        var window = new MainWindow(isolation); MainWindow = window; window.Show();
+        var window = new MainWindow(isolation, startFullScreen: !startWindowed && (!checking || launchOnly));
+        MainWindow = window;
+        window.Show();
         window.SourceInitialized += (_,_) => WindowsTheme.ApplyNative(window);
         WindowsTheme.ApplyNative(window);
         await window.InitializeAsync();

@@ -8,7 +8,7 @@
     <Nullable>enable</Nullable>
     <AssemblyName>Velin</AssemblyName>
     <RootNamespace>KarimEldamatyWindows</RootNamespace>
-    <Version>1.0.0-test.3</Version>
+    <Version>1.0.0-test.4</Version>
     <Product>Velin</Product>
     <Authors>Karim Eldamaty</Authors>
     <Copyright>Copyright 2026 Karim Eldamaty</Copyright>

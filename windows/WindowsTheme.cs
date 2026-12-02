@@ -208,13 +208,14 @@ public static class WindowsTheme
         state.FrameResult = null;
         bool useNative = false;
         state.Status = _policy.Reason;
-        int dark = Dark ? 1 : 0, rounded = 2;
+        bool fullScreen = window is MainWindow { IsFullScreen: true };
+        int dark = Dark ? 1 : 0, rounded = fullScreen ? 1 : 2;
         try
         {
             _ = DwmSetWindowAttribute(handle, DarkModeAttribute, ref dark, sizeof(int));
             if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
                 _ = DwmSetWindowAttribute(handle, CornerAttribute, ref rounded, sizeof(int));
-            if (_policy.BackdropType != 1 && !window.AllowsTransparency && DwmIsCompositionEnabled(out bool composed) >= 0 && composed)
+            if (!fullScreen && _policy.BackdropType != 1 && !window.AllowsTransparency && DwmIsCompositionEnabled(out bool composed) >= 0 && composed)
             {
                 int backdrop = _policy.BackdropType;
                 state.BackdropResult = DwmSetWindowAttribute(handle, BackdropAttribute, ref backdrop, sizeof(int));
@@ -225,7 +226,8 @@ public static class WindowsTheme
             }
             if (!useNative)
             {
-                if (_policy.BackdropType != 1 && state.BackdropResult == null)
+                if (fullScreen) state.Status = "Solid background in full screen";
+                else if (_policy.BackdropType != 1 && state.BackdropResult == null)
                     state.Status = "Solid fallback: native composition is unavailable for this window";
                 int none = 1;
                 if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22621)) _ = DwmSetWindowAttribute(handle, BackdropAttribute, ref none, sizeof(int));

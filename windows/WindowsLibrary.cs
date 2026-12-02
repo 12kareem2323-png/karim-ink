@@ -199,6 +199,7 @@ public sealed partial class MainWindow
         searchDelay.Stop();
         typeFilter = 0;
         pageLimit = 24;
+        RememberLessonLibrary();
         RenderLibrary();
     }
 

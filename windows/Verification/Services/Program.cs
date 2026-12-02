@@ -14,6 +14,40 @@ async Task Throws<T>(Func<Task> action,string message) where T:Exception{asserti
 async Task<T> ExceptionFrom<T>(Func<Task> action) where T:Exception{assertions++;try{await action();}catch(T ex){return ex;}throw new Exception("FAIL no expected "+typeof(T).Name);}
 HttpResponseMessage Response(string text,HttpStatusCode code=HttpStatusCode.OK)=>new(code){Content=new StringContent(text,Encoding.UTF8,"application/json")};
 
+await Test("OBS v5 authentication matches the two-stage challenge digest", () =>
+{
+    string result = ObsRecording.AuthenticationResponse("velin-test-secret", "obs-test-salt", "obs-test-challenge");
+    Check(result == "n6mOwfPQtK1ofZPYerb1eOeZV72R1qzIs6BXC0x9/1o=", "OBS v5 digest");
+    Check(result != ObsRecording.AuthenticationResponse("velin-test-secret", "obs-test-salt", "another-challenge"), "Challenge changes the response");
+    return Task.CompletedTask;
+});
+
+await Test("OBS starts recording through an authenticated local WebSocket", ObsLoopbackCheck.RunAsync);
+
+await Test("PowerPoint import recognises ordinary slides and rejects macro-enabled packages", async () =>
+{
+    var directory = Directory.CreateTempSubdirectory("Velin-PowerPoint-test-");
+    try
+    {
+        string MakeFixture(string name, string mainType)
+        {
+            var file = Path.Combine(directory.FullName, name);
+            using var package = System.IO.Compression.ZipFile.Open(file, System.IO.Compression.ZipArchiveMode.Create);
+            using (var contentTypes = new StreamWriter(package.CreateEntry("[Content_Types].xml").Open()))
+                contentTypes.Write($"<Types><Override PartName=\"/ppt/presentation.xml\" ContentType=\"{mainType}\"/></Types>");
+            using (var presentation = new StreamWriter(package.CreateEntry("ppt/presentation.xml").Open()))
+                presentation.Write("<presentation/>");
+            return file;
+        }
+
+        var file = MakeFixture("Regular.pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml");
+        PowerPointPdf.ValidatePresentation(file);
+        var macro = MakeFixture("Macro.pptx", "application/vnd.ms-powerpoint.presentation.macroEnabled.main+xml");
+        await Throws<InvalidDataException>(() => { PowerPointPdf.ValidatePresentation(macro); return Task.CompletedTask; }, "Macro-enabled presentation rejected");
+    }
+    finally { directory.Delete(true); }
+});
+
 await Test("GitHub update feed selects the newest complete Velin Windows x64 release", () =>
 {
     object Entry(string tag, string package, bool draft = false, bool preview = true, bool checksum = true) => new

@@ -200,7 +200,7 @@ public sealed partial class MainWindow
 
     private void BuildPdfMenu(ContextMenu menu)
     {
-        UI.Menu(menu, "Open PDF for annotation…", () => _ = ChoosePdfAsync());
+        UI.Menu(menu, "Open PDF or PowerPoint slides…", () => _ = ChoosePdfAsync());
         UI.Menu(menu, "Place PDF pages on a whiteboard…", () => _ = PlacePdfOnWhiteboardAsync());
         if (PdfSheet.Read(Session.Board) is not { } sheet) return;
         menu.Items.Add(new Separator());
@@ -216,7 +216,7 @@ public sealed partial class MainWindow
 
     private async Task ChoosePdfAsync()
     {
-        var picker = new OpenFileDialog { Filter = "PDF document|*.pdf" };
+        var picker = new OpenFileDialog { Filter = "PDF or PowerPoint slides|*.pdf;*.pptx|PDF document|*.pdf|PowerPoint slides|*.pptx" };
         if (picker.ShowDialog(this) == true) await OpenArgumentAsync(picker.FileName);
     }
 
