@@ -1,4 +1,10 @@
-# SketchGlide · 0.2 Test
+# Velin by Karim Eldamaty
+
+[Visit Karim Eldamaty's Velin website](https://12kareem2323-png.github.io/karim-ink/karim-eldamaty/) · [Velin Windows Test 2](https://github.com/12kareem2323-png/karim-ink/releases/tag/velin-windows-v1.0.0-test.2)
+
+A personal whiteboard and notebook project for drawing, diagrams and lessons.
+
+## Earlier SketchGlide 0.2 Test release
 
 A personal whiteboard project **made by Karim Eldamaty**. Draw, write, make diagrams and explore ideas in native Mac and Windows apps.
 
@@ -37,7 +43,7 @@ The native apps use driver-provided tablet input and are not tied to one brand. 
 
 [Publishing steps and current store costs](PUBLISHING.md) · [Interactive checklist](https://karim-ink.stonyvale1.chatgpt.site/publishing.html). The Microsoft and Mac App Store listings have not been submitted or approved.
 
-Also available on [itch.io](https://12kareem2323-png.itch.io/karim-ink). [GitHub Pages mirror](https://12kareem2323-png.github.io/karim-ink/). The existing `karim-ink` URLs and internal file/storage names are retained for compatibility; the project is now called **SketchGlide**.
+Also available on [itch.io](https://12kareem2323-png.itch.io/karim-ink). [GitHub Pages mirror](https://12kareem2323-png.github.io/karim-ink/). The `karim-ink` repository contains the earlier SketchGlide releases and the Velin Windows previews.
 
 Donations are optional and do not unlock features or buy a guaranteed support response. Payments go directly through [PayPal](https://paypal.me/KEldamaty); the app does not collect payment details.
 
