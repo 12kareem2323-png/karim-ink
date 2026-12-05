@@ -253,6 +253,7 @@ struct Board: Codable, Identifiable, Equatable {
     var pointsPerMM: Double = 4
     var scaleDenominator: Double = 1
     var elements: [DrawingElement] = []
+    var pdfPaper: PDFPaper? = nil
     var notes: String = ""
     var notionURL: String = ""
     var whiteboardURL: String = ""
@@ -334,6 +335,25 @@ final class DrawingSession: ObservableObject {
         objectWillChange.send()
     }
     init(board: Board, storesPreferences: Bool = true) { self.board = board; self.storesPreferences = storesPreferences; loadBrushSettings() }
+    var fitPDFPage: (() -> Void)?
+    var currentPDFPage: Int {
+        board.pdfPaper?.pageIndex(at: cameraOffset.y + 80 / zoom) ?? 0
+    }
+    func goToPDFPage(_ index: Int) {
+        guard let paper = board.pdfPaper, paper.pageRects.indices.contains(index) else { return }
+        finishActiveInput?()
+        cameraOffset = CGPoint(x: -24 / zoom, y: paper.pageRects[index].minY - 76 / zoom)
+    }
+    func insertImage(_ data: Data, at origin: CGPoint) throws {
+        let budget = board.elements.reduce(0) { $0 + ($1.imageData?.count ?? 0) }
+        guard budget + data.count <= BoardFile.maximumTotalImageBytes else {
+            throw BoardFileError.invalid("this image would exceed the 128 MB drawing image limit.")
+        }
+        let element = try SafeImage.element(data, at: origin, maxEdge: min(600, board.width * 0.7))
+        finishActiveInput?()
+        add(element)
+        status = "Image added • select to move or resize"
+    }
     func loadBrushSettings() {
         if let data = UserDefaults.standard.data(forKey: "engineeringboard.brush.\(pen.rawValue)"),
            let saved = try? JSONDecoder().decode(BrushSettings.self, from: data),

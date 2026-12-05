@@ -61,7 +61,9 @@ struct GlassPanel: ViewModifier {
                 styledContent.background(ChromePalette.surface, in: RoundedRectangle(cornerRadius: radius))
             } else if #available(macOS 26.0, *) {
                 // Keep the substrate clear so native glass can sample the canvas.
-                styledContent.glassEffect(.regular.interactive(interactive && !reduceMotion), in: RoundedRectangle(cornerRadius: radius))
+                styledContent
+                    .background((colorScheme == .dark ? Color.black.opacity(0.40) : Color.white.opacity(0.48)), in: RoundedRectangle(cornerRadius: radius))
+                    .glassEffect(.regular.interactive(interactive && !reduceMotion), in: RoundedRectangle(cornerRadius: radius))
             } else {
                 styledContent.background(GlassSurface(blendingMode: .withinWindow))
                     .clipShape(RoundedRectangle(cornerRadius: radius))

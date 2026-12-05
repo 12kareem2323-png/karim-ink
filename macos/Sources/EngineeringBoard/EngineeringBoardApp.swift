@@ -93,7 +93,7 @@ final class Workspace: ObservableObject {
             open(board, store: store)
         } else {
             guard url.isFileURL else {
-                store.error = "Open a local .engboard file or a valid karimboard drawing link."
+                store.error = "Open a local .engboard file or a valid preview drawing link."
                 return
             }
             do {
@@ -127,7 +127,7 @@ struct EngineeringBoardApp: App {
         _appearance = StateObject(wrappedValue: AppAppearance(defaults: ReleaseSmoke.appearanceDefaults ?? .standard))
     }
     var body: some Scene {
-        Window("SketchGlide", id: "main") {
+        Window(ReleaseSupport.appName, id: "main") {
             WorkspaceWindowContent(store: store, workspace: workspace, appearance: appearance, appDelegate: appDelegate)
         }
         .handlesExternalEvents(matching: ["*"])
@@ -136,15 +136,15 @@ struct EngineeringBoardApp: App {
         .windowToolbarStyle(.unifiedCompact)
         .commands {
             CommandGroup(replacing: .appInfo) {
-                Button("About SketchGlide") {
+                Button("About " + ReleaseSupport.appName) {
                     NSApp.orderFrontStandardAboutPanel(options: [
-                        .applicationName: "SketchGlide", .credits: NSAttributedString(string: "Made by Karim Eldamaty.\nA personal project for drawing, maths and ideas."), .applicationVersion: "0.2 Test · 0.2.0", .version: "2"
+                        .applicationName: ReleaseSupport.appName, .credits: NSAttributedString(string: "Made by Karim Eldamaty.\nA personal project for drawing, maths and ideas."), .applicationVersion: ReleaseSupport.version, .version: ReleaseSupport.build
                     ])
                 }
             }
             CommandGroup(replacing: .newItem) {
                 Button("New Drawing") { workspace.create(store: store) }.keyboardShortcut("n")
-                Button("Open Drawing File…") { workspace.importDrawing(store: store) }.keyboardShortcut("o")
+                Button("Open Drawing, PDF or Image…") { workspace.importDrawing(store: store) }.keyboardShortcut("o")
                 Button("Save Drawing") { if let s = workspace.session { s.finishActiveInput?(); store.save(s.board) } }.keyboardShortcut("s")
             }
             CommandGroup(replacing: .undoRedo) {
@@ -168,7 +168,7 @@ struct EngineeringBoardApp: App {
                     Link("Project and downloads", destination: repository)
                 }
                 if let website = ReleaseSupport.website {
-                    Link("SketchGlide website", destination: website)
+                    Link("Project website", destination: website)
                 }
             }
             CommandMenu("Tablet") {
@@ -240,7 +240,7 @@ final class BoardAppDelegate: NSObject, NSApplicationDelegate {
         NotificationCenter.default.addObserver(self, selector: #selector(drawingWindowWillClose(_:)),
             name: NSWindow.willCloseNotification, object: window)
         window.isOpaque = false; window.backgroundColor = .windowBackgroundColor
-        window.title = "SketchGlide"
+        window.title = ReleaseSupport.appName
         window.titlebarAppearsTransparent = true
     }
     @objc private func drawingWindowWillClose(_ notification: Notification) {
@@ -318,7 +318,7 @@ struct WorkspaceView: View {
         }
         .background(GlassSurface(material: .sidebar))
         .tint(.teal)
-        .navigationTitle(workspace.session?.board.title ?? "SketchGlide")
+        .navigationTitle(workspace.session?.board.title ?? ReleaseSupport.appName)
         .toolbar {
             ToolbarItem(placement: .navigation) {
                 Button { workspace.showLibrary.toggle() } label: { Image(systemName: "sidebar.left") }
@@ -361,7 +361,7 @@ struct LibrarySidebar: View {
                     .background(LinearGradient(colors: [.teal.opacity(0.17), .cyan.opacity(0.055)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 12))
                     .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.white.opacity(0.35), lineWidth: 0.5))
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("SketchGlide").font(.system(size: 14, weight: .semibold))
+                    Text(ReleaseSupport.appName).font(.system(size: 14, weight: .semibold))
                     Text("0.2 · TEST RELEASE").font(.system(size: 8.5, weight: .semibold)).tracking(0.6).foregroundStyle(.secondary)
                 }
             }.padding(.top, 24).padding(.bottom, 24)
@@ -455,7 +455,7 @@ struct LibraryHome: View {
             VStack(alignment: .leading, spacing: 25) {
                 HStack(alignment: .top, spacing: 20) {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("SketchGlide").font(.system(size: 32, weight: .semibold, design: .rounded)).tracking(-0.8)
+                        Text(ReleaseSupport.appName).font(.system(size: 32, weight: .semibold, design: .rounded)).tracking(-0.8)
                         HStack(spacing: 9) {
                             Text("0.2 TEST").font(.system(size: 9, weight: .bold)).tracking(1)
                                 .foregroundStyle(.teal).padding(.horizontal, 8).padding(.vertical, 4)
@@ -465,8 +465,8 @@ struct LibraryHome: View {
                         Text("Draw freely. Make your next idea clearer.").font(.system(size: 14)).foregroundStyle(.secondary).padding(.top, 2)
                     }
                     Spacer(minLength: 10)
-                    Button { workspace.importDrawing(store: store) } label: { Label("Import drawing", systemImage: "square.and.arrow.down") }
-                        .buttonStyle(.bordered).controlSize(.large).help("Open an editable .engboard file · ⌘O")
+                    Button { workspace.importDrawing(store: store) } label: { Label("Open drawing or PDF", systemImage: "square.and.arrow.down") }
+                        .buttonStyle(.bordered).controlSize(.large).help("Open a drawing, PDF or image · ⌘O")
                 }
                 if workspace.search.isEmpty && workspace.folder == "All drawings" {
                     starterShelf
@@ -752,7 +752,7 @@ private actor LibraryThumbnailCache {
         // Fit the original sheet and every object's extents, even when the
         // representative preview omits an object. Scan scalar coordinates off
         // the main actor; avoid the full export normalisation/point translation.
-        var bounds = CGRect(x: 0, y: 0, width: board.width, height: board.height)
+        var bounds = CGRect(x: 0, y: 0, width: board.width, height: board.pdfPaper?.pageRects.first?.height ?? CGFloat(board.height))
         for element in board.elements {
             guard let first = element.points.first else { continue }
             var minX = first.x, maxX = first.x, minY = first.y, maxY = first.y
@@ -788,6 +788,17 @@ private actor LibraryThumbnailCache {
             }
             for y in stride(from: floor(visible.minY / spacing) * spacing, through: visible.maxY, by: spacing) { context.move(to: CGPoint(x: visible.minX, y: y)); context.addLine(to: CGPoint(x: visible.maxX, y: y)) }
             context.strokePath()
+        }
+        if let paper = board.pdfPaper {
+            // Use an independent reader on the thumbnail worker while the canvas is drawing.
+            if let provider = CGDataProvider(data: paper.bytes as CFData), let doc = CGPDFDocument(provider),
+               let page = doc.page(at: 1) {
+                let rect = paper.pageRects[0]
+                context.saveGState(); context.clip(to: rect)
+                context.translateBy(x: rect.minX, y: rect.maxY); context.scaleBy(x: 1, y: -1)
+                context.concatenate(page.getDrawingTransform(.cropBox, rect: CGRect(origin: .zero, size: rect.size), rotate: 0, preserveAspectRatio: true))
+                context.drawPDFPage(page); context.restoreGState()
+            }
         }
         var imageCount = 0
         for element in elements {

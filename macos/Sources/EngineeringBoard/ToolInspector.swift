@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 
 struct ToolInspector: View {
     @ObservedObject var session: DrawingSession
+    var openPDF: ((URL) -> Void)?
     @Binding var showRecognition: Bool
     @Binding var showCalculator: Bool
     @State private var showGraph = false
@@ -14,7 +15,8 @@ struct ToolInspector: View {
     @State private var component = "Resistor"
     @State private var text = ""
     @State private var showWritingTools = false
-    init(session: DrawingSession, showRecognition: Binding<Bool>, showCalculator: Binding<Bool>, initialSection: String = "Pen") {
+    init(session: DrawingSession, showRecognition: Binding<Bool>, showCalculator: Binding<Bool>, initialSection: String = "Pen", openPDF: ((URL) -> Void)? = nil) {
+        self.openPDF = openPDF
         self.session = session
         _showRecognition = showRecognition
         _showCalculator = showCalculator
@@ -106,6 +108,7 @@ struct ToolInspector: View {
                 Button("Portrait · 1200 × 1800") { resize(1200, 1800) }
                 Button("Large · 2800 × 1800") { resize(2800, 1800) }
             }
+            .disabled(session.board.pdfPaper != nil)
             TextField("Folder", text: $session.board.folder).textFieldStyle(.roundedBorder).onChange(of: session.board.folder) { _, _ in session.changed() }
         }
     }
@@ -153,7 +156,7 @@ struct ToolInspector: View {
                     Button { insertText() } label: { Image(systemName: "plus") }
                         .disabled(text.isEmpty).accessibilityLabel("Insert text")
                 }
-                Button { importImage() } label: { Label("Image or PDF page…", systemImage: "photo").frame(maxWidth: .infinity, alignment: .leading) }
+                Button { importImage() } label: { Label("Import image or PDF…", systemImage: "photo").frame(maxWidth: .infinity, alignment: .leading) }
                     .buttonStyle(.bordered)
             }.controlSize(.small).inspectorCard()
         }
@@ -205,13 +208,11 @@ struct ToolInspector: View {
     func importImage() {
         let panel = NSOpenPanel(); panel.allowedContentTypes = [.image, .pdf]; panel.allowsMultipleSelection = false
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        let image: NSImage?
-        if url.pathExtension.lowercased() == "pdf" { image = PDFDocument(url: url)?.page(at: 0)?.thumbnail(of: CGSize(width: 1600, height: 1600), for: .mediaBox) }
-        else { image = NSImage(contentsOf: url) }
-        guard let image, let tiff = image.tiffRepresentation, let bitmap = NSBitmapImageRep(data: tiff), let png = bitmap.representation(using: .png, properties: [:]) else { session.error = "This image could not be opened."; return }
-        let factor = min(1, 800 / max(image.size.width, image.size.height))
-        let x = session.cameraOffset.x + 100, y = session.cameraOffset.y + 100
-        session.add(DrawingElement(kind: .image, points: [.init(x: x, y: y), .init(x: x + image.size.width * factor, y: y + image.size.height * factor)], imageData: png)); session.tool = .select
+        if url.pathExtension.lowercased() == "pdf", let openPDF { openPDF(url); return }
+        do {
+            let origin = CGPoint(x: session.cameraOffset.x + 100 / session.zoom, y: session.cameraOffset.y + 100 / session.zoom)
+            try session.insertImage(SafeImage.readFile(url), at: origin)
+        } catch { session.error = error.localizedDescription }
     }
 }
 

@@ -66,6 +66,16 @@ enum SafeImage {
         return data
     }
 
+    static func element(_ data: Data, at origin: CGPoint, maxEdge: CGFloat) throws -> DrawingElement {
+        let metadata = try validate(data)
+        let rotated = (5...8).contains(metadata.orientation)
+        let w = CGFloat(rotated ? metadata.height : metadata.width)
+        let h = CGFloat(rotated ? metadata.width : metadata.height)
+        let scale = min(1, maxEdge / max(w, h))
+        return DrawingElement(kind: .image, points: [.init(x: origin.x, y: origin.y),
+            .init(x: origin.x + w * scale, y: origin.y + h * scale)], imageData: data)
+    }
+
     private final class CachedImage {
         let bytes: Data
         let image: NSImage

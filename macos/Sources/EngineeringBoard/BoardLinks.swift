@@ -3,7 +3,7 @@ import Foundation
 
 /// A local link reopens the saved drawing; it is not a web-hosted copy.
 enum BoardLinks {
-    static let scheme = "karimboard"
+    static let scheme = "velinpreviewboard"
 
     static func url(for id: UUID) -> URL {
         var components = URLComponents()

@@ -52,14 +52,28 @@ final class AssistantConversation: ObservableObject {
         error = nil
         let route = AIRouting.route(text: trimmed, hasBoard: attachBoard != nil,
                                     historyCharacters: messages.suffix(4).reduce(0) { $0 + $1.text.count }, mode: mode)
+        if route == .bundled {
+            if attachBoard != nil {
+                error = "The included offline model works with text. Clear the image attachment."
+                return false
+            }
+            if trimmed.utf16.count > BundledAssistant.maximumPromptCharacters {
+                error = "Use an excerpt under \(BundledAssistant.maximumPromptCharacters) characters."
+                return false
+            }
+            if !BundledAssistant.availability.available {
+                error = BundledAssistant.availability.explanation
+                return false
+            }
+        }
         if route == .local && !localAvailability().available {
             error = localAvailability().explanation + " Choose OpenAI to send a cloud request."
             return false
         }
+        let history = messages.filter { $0.route == route.rawValue }
         let request: URLRequest?
-        do { request = route == .cloud ? try client.request(text: trimmed, history: messages, board: attachBoard, instructions: instructions) : nil }
+        do { request = route == .cloud ? try client.request(text: trimmed, history: history, board: attachBoard, instructions: instructions) : nil }
         catch { self.error = error.localizedDescription; return false }
-        let history = messages
         activeRoute = route
         messages.append(AssistantMessage(role: "user", text: trimmed, attachedBoard: attachBoard != nil, route: route.rawValue))
         let requestID = UUID()
@@ -75,6 +89,7 @@ final class AssistantConversation: ObservableObject {
             do {
                 let reply: String
                 if let request { reply = try await self.client.perform(request) }
+                else if route == .bundled { reply = try await BundledAssistant.respond(text: trimmed, history: history) }
                 else { reply = try await self.localResponder(trimmed, history, self.instructions) }
                 try Task.checkCancellation()
                 guard self.activeRequestID == requestID else { return }
@@ -143,6 +158,26 @@ final class AssistantConversation: ObservableObject {
     }
 }
 
+enum TextAssistantTask: String, CaseIterable, Identifiable {
+    case ask = "Ask"
+    case summarise = "Summarise"
+    case explain = "Explain"
+    case steps = "List steps"
+    case spelling = "Check spelling"
+
+    var id: Self { self }
+
+    func request(for text: String) -> String {
+        switch self {
+        case .spelling: return "Correct spelling only. Keep numbers, units, formulas and meaning unchanged. Return the corrected text.\n\n" + text
+        case .ask: return text
+        case .summarise: return "Summarise this text in a few clear bullets. Preserve the main facts and units.\n\n" + text
+        case .explain: return "Explain this text in simple language. Define any technical terms needed to understand it.\n\n" + text
+        case .steps: return "Put the method in this text into numbered steps. Point out missing steps.\n\n" + text
+        }
+    }
+}
+
 struct AssistantPanel: View {
     @ObservedObject var session: DrawingSession
     @ObservedObject var conversation: AssistantConversation
@@ -151,12 +186,31 @@ struct AssistantPanel: View {
     @State private var showSettings = false
     @State private var showReview = false
     @State private var keyState: AIKeychain.Presence = .missing
-    @AppStorage("engineeringboard.ai.route") private var mode: AIAssistantMode = .automatic
+    @State private var task: TextAssistantTask = .ask
+    @AppStorage("engineeringboard.ai.route") private var mode: AIAssistantMode = .bundled
     @State private var localAvailability = AILocalAvailability(available: false, explanation: "Checking local model…")
 
     private var pendingRoute: AIAssistantRoute {
-        AIRouting.route(text: prompt, hasBoard: attachBoard,
+        AIRouting.route(text: requestText, hasBoard: attachBoard,
                         historyCharacters: conversation.messages.suffix(4).reduce(0) { $0 + $1.text.count }, mode: mode)
+    }
+
+    private var canAttach: Bool { mode == .cloud || mode == .automatic }
+    private var requestText: String { task.request(for: prompt) }
+    private var selectedText: String {
+        session.board.elements.lazy
+            .filter { $0.kind == .text && session.selectedIDs.contains($0.id) }
+            .map(\.text)
+            .joined(separator: "\n\n")
+    }
+
+    private var providerDescription: String {
+        switch mode {
+        case .bundled: BundledAssistant.availability.explanation
+        case .local: localAvailability.explanation
+        case .cloud: "OpenAI receives your text when you click Send."
+        case .automatic: "Auto uses Apple Intelligence for short text and OpenAI for complex requests."
+        }
     }
 
     var body: some View {
@@ -172,15 +226,12 @@ struct AssistantPanel: View {
             }.buttonStyle(.borderless)
             Picker("Assistant", selection: $mode) {
                 ForEach(AIAssistantMode.allCases) { Text($0.rawValue).tag($0) }
-            }.pickerStyle(.segmented).labelsHidden().disabled(conversation.busy)
-            HStack(spacing: 6) {
-                Circle().fill(keyState == .saved ? Color.teal : Color.secondary).frame(width: 6, height: 6)
-                Text(keyState == .saved ? conversation.cloudConnectionVerified ? "OpenAI replied successfully this session" : "API key saved • connection not yet tested" : keyState == .unavailable ? "Keychain unavailable • check AI Settings" : "Cloud chat needs your OpenAI API key")
-                    .font(.caption2).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Text(mode == .local ? localAvailability.explanation : mode == .cloud ? "OpenAI API chat sends only when you click Send." : "Auto uses local chat for short text; calculations and board images use OpenAI.")
+            }.labelsHidden().disabled(conversation.busy)
+            Text(providerDescription)
                 .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if pendingRoute == .cloud && keyState != .saved {
+                Text("Cloud chat needs an OpenAI API key.").font(.caption2).foregroundStyle(.secondary)
+            }
             ScrollViewReader { reader in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 12) {
@@ -203,6 +254,7 @@ struct AssistantPanel: View {
                                     HStack {
                                         Button("Copy") { copy(message.text) }
                                         Button("Insert on board") { insert(message.text) }
+                                        Button("Add to notes") { appendToNotes(message.text) }
                                     }.buttonStyle(.borderless).font(.caption)
                                 }
                             }
@@ -214,7 +266,7 @@ struct AssistantPanel: View {
                         if conversation.busy {
                             HStack(spacing: 8) {
                                 ProgressView().controlSize(.small)
-                                Text(conversation.activeRoute == .local ? "Thinking on this Mac…" : "Working with OpenAI…").font(.caption).foregroundStyle(.secondary)
+                                Text(conversation.activeRoute == .cloud ? "Working with OpenAI…" : "Thinking on this Mac…").font(.caption).foregroundStyle(.secondary)
                             }.id("thinking")
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 4)
@@ -230,9 +282,34 @@ struct AssistantPanel: View {
                 Text(error).font(.caption).foregroundStyle(.red).textSelection(.enabled)
             }
             Divider()
-            Toggle("Include current board image", isOn: $attachBoard)
-                .font(.caption).disabled(conversation.busy || mode == .local)
-            Text(attachBoard ? "The whole board image will be shared with OpenAI when you send." : pendingRoute == .local ? "Next send: on this Mac. No prompt leaves the app." : "Next send: OpenAI API. Sends your prompt and recent chat.")
+            HStack {
+                Picker("Text task", selection: $task) {
+                    ForEach(TextAssistantTask.allCases) { Text($0.rawValue).tag($0) }
+                }.labelsHidden().disabled(conversation.busy)
+                Menu("Board text") {
+                    Button("Use selected text") { appendToPrompt(selectedText) }
+                        .disabled(selectedText.isEmpty)
+                    if let paper = session.board.pdfPaper {
+                        Button("Use text from current PDF page") {
+                            let text = paper.text(on: session.currentPDFPage).trimmingCharacters(in: .whitespacesAndNewlines)
+                            if text.isEmpty { session.error = "This page has no selectable text. Type or paste an excerpt to summarise." }
+                            else if mode == .bundled {
+                                let room = max(0, BundledAssistant.maximumPromptCharacters - requestText.utf16.count - 4)
+                                let chars = text.utf16.prefix(room)
+                                appendToPrompt(String(decoding: chars, as: UTF16.self))
+                                if text.utf16.count > room { session.status = "Page excerpt added. Select the passage you want to review." }
+                            } else { appendToPrompt(text) }
+                        }
+                    }
+                    Button("Use board notes") { appendToPrompt(session.board.notes) }
+                        .disabled(session.board.notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }.disabled(conversation.busy)
+            }
+            if canAttach {
+                Toggle("Include current board image", isOn: $attachBoard)
+                    .font(.caption).disabled(conversation.busy)
+            }
+            Text(attachBoard ? "Sends the board image to OpenAI." : pendingRoute == .cloud ? "Next send: OpenAI API." : "Next send: on this Mac.")
                 .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             TextEditor(text: $prompt)
                 .font(.callout).scrollContentBackground(.hidden)
@@ -241,7 +318,13 @@ struct AssistantPanel: View {
                 .overlay(RoundedRectangle(cornerRadius: 10).stroke(.separator))
                 .accessibilityLabel("Question for AI assistant")
             HStack {
-                Text("⌘ Return to send").font(.caption2).foregroundStyle(.secondary)
+                if mode == .bundled && !prompt.isEmpty {
+                    Text("\(requestText.utf16.count) / \(BundledAssistant.maximumPromptCharacters)")
+                        .font(.caption2)
+                        .foregroundStyle(requestText.utf16.count > BundledAssistant.maximumPromptCharacters ? Color.red : Color.secondary)
+                } else {
+                    Text("⌘ Return to send").font(.caption2).foregroundStyle(.secondary)
+                }
                 Spacer()
                 if conversation.busy {
                     Button("Stop", systemImage: "stop.fill") { conversation.cancel() }
@@ -263,7 +346,7 @@ struct AssistantPanel: View {
         }
         .sheet(isPresented: $showReview) { AIHandwritingReview(session: session) }
         .onAppear { refreshKeyState(); localAvailability = AILocalAssistant.availability }
-        .onChange(of: mode) { _, mode in if mode == .local { attachBoard = false } }
+        .onChange(of: mode) { _, _ in if !canAttach { attachBoard = false } }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             refreshKeyState(); localAvailability = AILocalAssistant.availability
         }
@@ -274,50 +357,33 @@ struct AssistantPanel: View {
     }
 
     private var welcome: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Work through an idea.").font(.title3.weight(.semibold))
-            Text("Ask about maths, a diagram or a calculation. Include your board image when the assistant needs to see your drawing.")
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Work through your notes.").font(.title3.weight(.semibold))
+            Text("Paste a short excerpt or bring in selected text from your board. Choose Summarise, Explain, or List steps.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            if !localAvailability.available {
-                Text(localAvailability.explanation).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                Button("Apple Intelligence settings") {
-                    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.siri")!)
-                }.buttonStyle(.bordered)
-            }
-            if keyState != .saved {
-                Button("Set up cloud chat", systemImage: "key") { showSettings = true }
-                    .buttonStyle(.borderedProminent).tint(.teal)
-                Text("Uses the OpenAI API. API billing is separate from a ChatGPT subscription.")
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
-            VStack(alignment: .leading, spacing: 7) {
-                sample("Explain a calculation", prompt: "Help me work through an engineering calculation step by step, with SI units.")
-                sample("Check my drawing", prompt: "Review this engineering drawing. Flag unclear dimensions and explain what to improve.", image: true)
-                Button { showReview = true } label: {
-                    Label {
-                        Text("Handwriting & spelling review").font(.system(size: 11)).fixedSize(horizontal: false, vertical: true)
-                    } icon: { Image(systemName: "text.badge.checkmark") }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-            }.buttonStyle(.bordered).controlSize(.regular)
-            Label {
-                Text("Offline: ink smoothing, text OCR and spelling review").fixedSize(horizontal: false, vertical: true)
-            } icon: { Image(systemName: "desktopcomputer") }
-                .font(.caption).foregroundStyle(.secondary)
+            Button("Handwriting & spelling review", systemImage: "text.badge.checkmark") { showReview = true }
+                .buttonStyle(.bordered)
         }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 16)
     }
 
-    private func sample(_ title: String, prompt: String, image: Bool = false) -> some View {
-        Button { self.prompt = prompt; attachBoard = image; if image && mode == .local { mode = .cloud } } label: {
-            Text(title).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-        }
+    private func appendToPrompt(_ text: String) {
+        let addition = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !addition.isEmpty { prompt += (prompt.isEmpty ? "" : "\n\n") + addition }
+    }
+
+    private func appendToNotes(_ text: String) {
+        session.checkpoint()
+        session.board.notes += (session.board.notes.isEmpty ? "" : "\n\n") + text
+        session.changed()
+        session.status = "Assistant answer added to board notes"
     }
 
     private func refreshKeyState() { keyState = AIKeychain.presence() }
 
     private func send() {
+        guard !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         session.finishActiveInput?()
-        if conversation.send(text: prompt, attachBoard: attachBoard ? session.board : nil, mode: mode) {
+        if conversation.send(text: requestText, attachBoard: canAttach && attachBoard ? session.board : nil, mode: mode) {
             prompt = ""; attachBoard = false
         }
     }

@@ -24,7 +24,7 @@ struct DrawingWorkspace: View {
             HStack(spacing: 0) {
                 VStack(spacing: 0) {
                     ZStack(alignment: .top) {
-                        BoardCanvas(session: session, recorder: recorder)
+                        BoardCanvas(session: session, recorder: recorder, openPDF: { workspace.openURL($0, store: store) })
                         drawingToolbar.padding(.top, 12).padding(.horizontal, 16)
                     }
                     .background(Color(nsColor: .windowBackgroundColor))
@@ -110,7 +110,7 @@ struct DrawingWorkspace: View {
                     .onSubmit { session.changed() }
                     .onChange(of: session.board.title) { _, _ in session.changed() }
                     .accessibilityLabel("Drawing name")
-                Text("SketchGlide")
+                Text(ReleaseSupport.appName)
                     .font(.system(size: 8, weight: .medium)).foregroundStyle(.secondary).lineLimit(1)
             }.frame(minWidth: 120, maxWidth: 240, alignment: .leading)
             Spacer(minLength: 8)
@@ -147,6 +147,7 @@ struct DrawingWorkspace: View {
 
     private var utilityMenu: some View {
         Menu {
+            Button("Open drawing, PDF or image…", systemImage: "doc.badge.plus") { workspace.importDrawing(store: store) }
             Button("Focus canvas", systemImage: "arrow.up.left.and.arrow.down.right") {
                 workspace.showLibrary = false; workspace.showInspector = false; workspace.showServices = false
             }
@@ -188,9 +189,9 @@ struct DrawingWorkspace: View {
     private var exportMenu: some View {
         Menu {
             ForEach(ExportFormat.allCases, id: \.self) { format in
-                Button(format.rawValue.uppercased()) {
+                Button(session.board.pdfPaper == nil ? format.rawValue : format == .pdf ? "PDF · all annotated pages" : format.rawValue + " · current page") {
                     session.finishActiveInput?()
-                    do { try BoardExport.export(board: session.board, format: format) }
+                    do { try BoardExport.export(board: session.board, format: format, pageIndex: session.currentPDFPage) }
                     catch { session.error = error.localizedDescription }
                 }
             }
@@ -333,7 +334,7 @@ struct DrawingWorkspace: View {
                 }.padding(.horizontal, 13).padding(.vertical, 12)
                 if workspace.inspectorTab == "AI" { AssistantPanel(session: session, conversation: workspace.conversation) }
                 else if workspace.inspectorTab == "Symbols" { SymbolLibrary(session: session) }
-                else { ToolInspector(session: session, showRecognition: $showRecognition, showCalculator: $showCalculator) }
+                else { ToolInspector(session: session, showRecognition: $showRecognition, showCalculator: $showCalculator, openPDF: { workspace.openURL($0, store: store) }) }
             }
         }.frame(width: workspace.showServices ? 340 : (workspace.inspectorTab == "Tools" ? 300 : (workspace.inspectorTab == "AI" ? 360 : 330)))
             .glassChrome(material: .sidebar)
@@ -348,6 +349,16 @@ struct DrawingWorkspace: View {
             Image(systemName: "internaldrive").font(.system(size: 10))
             Text(handwriting.isReading ? "Reading handwriting on this Mac…" : session.status).lineLimit(1)
             Spacer(minLength: 4)
+            if let paper = session.board.pdfPaper {
+                Menu {
+                    Button("Fit current page") { session.fitPDFPage?() }
+                    Divider()
+                    ForEach(paper.pageRects.indices, id: \.self) { i in
+                        Button("Page \(i + 1)") { session.goToPDFPage(i) }
+                    }
+                } label: { Label("Page \(session.currentPDFPage + 1) of \(paper.pageRects.count)", systemImage: "doc.on.doc") }
+                .fixedSize().help("Jump to a PDF page")
+            }
             if session.tabletDetected { Text("Pressure \(Int(session.livePressure * 100))%").foregroundStyle(.teal).monospacedDigit() }
             Menu {
                 ForEach(TabletWorkspaceMode.allCases) { mode in Button(mode.rawValue) { session.tabletWorkspaceMode = mode } }

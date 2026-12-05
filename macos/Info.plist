@@ -5,17 +5,17 @@
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Record your narration with a Velin lesson when you choose to use the microphone.</string>
 	<key>CFBundleName</key>
-	<string>SketchGlide</string>
+	<string>Velin Offline Preview</string>
 	<key>CFBundleDisplayName</key>
-	<string>SketchGlide</string>
+	<string>Velin Offline Preview</string>
 	<key>CFBundleIdentifier</key>
-	<string>com.karimeldamaty.karimink</string>
+	<string>com.karimeldamaty.velin-offline-preview</string>
 	<key>CFBundleVersion</key>
 	<string>2</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.2.0</string>
+	<string>0.3.1</string>
 	<key>KarimReleaseLabel</key>
-	<string>0.2 Test</string>
+	<string>Offline Preview</string>
 	<key>CFBundleExecutable</key>
 	<string>EngineeringBoard</string>
 	<key>CFBundlePackageType</key>
@@ -28,7 +28,7 @@
 	<true/>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
-	<key>UTExportedTypeDeclarations</key>
+	<key>UTImportedTypeDeclarations</key>
 	<array>
 		<dict>
 			<key>UTTypeIdentifier</key>
@@ -38,7 +38,7 @@
 				<string>public.json</string>
 			</array>
 			<key>UTTypeDescription</key>
-			<string>SketchGlide drawing</string>
+			<string>Velin drawing</string>
 			<key>UTTypeTagSpecification</key>
 			<dict>
 				<key>public.filename-extension</key>
@@ -57,7 +57,7 @@
 				<string>public.json</string>
 			</array>
 			<key>UTTypeDescription</key>
-			<string>SketchGlide 3D sketch</string>
+			<string>Velin 3D sketch</string>
 			<key>UTTypeTagSpecification</key>
 			<dict>
 				<key>public.filename-extension</key>
@@ -73,12 +73,12 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>com.karimeldamaty.karimink.links</string>
+			<string>com.karimeldamaty.velin-offline-preview.links</string>
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>karimboard</string>
+				<string>velinpreviewboard</string>
 			</array>
 		</dict>
 	</array>
@@ -86,9 +86,11 @@
 	<array>
 		<dict>
 			<key>CFBundleTypeName</key>
-			<string>SketchGlide drawing</string>
+			<string>Velin drawing</string>
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
 			<key>LSItemContentTypes</key>
 			<array>
 				<string>com.engineeringboard.drawing</string>
@@ -100,8 +102,8 @@
 	<key>KarimRepositoryURL</key>
 	<string>https://github.com/12kareem2323-png/karim-ink</string>
 	<key>KarimWebsiteURL</key>
-	<string>https://karim-ink.stonyvale1.chatgpt.site</string>
+	<string>https://12kareem2323-png.github.io/karim-ink/karim-eldamaty/</string>
 	<key>KarimDistributionStatus</key>
-	<string>Unnotarized Test release</string>
+	<string>Unnotarized offline preview</string>
 </dict>
 </plist>

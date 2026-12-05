@@ -53,7 +53,7 @@ enum ReleaseSmoke {
 
     private static func capture(store: BoardStore, workspace: Workspace, attempt: Int) {
         guard let context else { return }
-        guard let mainWindow = NSApp.windows.first(where: { $0.title == "SketchGlide" && $0.isVisible }),
+        guard let mainWindow = NSApp.windows.first(where: { $0.title == ReleaseSupport.appName && $0.isVisible }),
               let mainView = mainWindow.contentView, mainView.bounds.width >= 1000, mainView.bounds.height >= 600 else {
             guard attempt < 10 else { fail("The shipping app did not produce its main window.", code: 1) }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { capture(store: store, workspace: workspace, attempt: attempt + 1) }
@@ -68,7 +68,7 @@ enum ReleaseSmoke {
             _ = nativeSnapshot(mainWindow, at: context.output.appendingPathComponent("shipping-home-native.png"))
             let feedbackWindow = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 720),
                 styleMask: [.titled, .closable], backing: .buffered, defer: false)
-            feedbackWindow.title = "SketchGlide · Feedback release check"
+            feedbackWindow.title = "Velin · Feedback release check"
             feedbackWindow.isReleasedWhenClosed = false
             feedbackWindow.contentView = NSHostingView(rootView: ReleaseSupportView())
             feedbackWindow.center()
@@ -81,7 +81,7 @@ enum ReleaseSmoke {
 
     private static func captureDrawing(store: BoardStore, workspace: Workspace, mainWindow: NSWindow, feedbackWindow: NSWindow) {
         guard let context else { return }
-        var board = Board(title: "Hello, SketchGlide", width: 1280, height: 860)
+        var board = Board(title: "Hello, Velin", width: 1280, height: 860)
             board.background = .dots
             board.elements = [
                 DrawingElement(kind: .text, points: [.init(x: 72, y: 110)], color: .graphite, text: "hello, ideas.", fontSize: 54),
@@ -120,13 +120,64 @@ enum ReleaseSmoke {
                         let data = try BoardExport.data(board: board, format: format)
                         try data.write(to: context.output.appendingPathComponent("synthetic-drawing." + format.fileExtension), options: .atomic)
                     }
-                    feedbackWindow.makeKeyAndOrderFront(nil)
-                    finish(store: store, mainWindow: mainWindow, feedbackWindow: feedbackWindow)
+                    let document = try StudyReleaseCheck.run(in: context.output)
+                    if BundledAssistant.availability.available {
+                        Task {
+                            do {
+                                workspace.session = DrawingSession(board: document, storesPreferences: false)
+                                workspace.showInspector = false
+                                try await Task.sleep(for: .milliseconds(600))
+                                if let view = mainWindow.contentView {
+                                    try snapshot(view, at: context.output.appendingPathComponent("shipping-pdf-notebook.png"))
+                                }
+                                try await checkOfflineAssistant(workspace: workspace, window: mainWindow, output: context.output)
+                                feedbackWindow.makeKeyAndOrderFront(nil)
+                                finish(store: store, mainWindow: mainWindow, feedbackWindow: feedbackWindow, offlineModelResponded: true)
+                            } catch { fail("The bundled assistant check failed: " + error.localizedDescription, code: 1) }
+                        }
+                    } else {
+                        feedbackWindow.makeKeyAndOrderFront(nil)
+                        finish(store: store, mainWindow: mainWindow, feedbackWindow: feedbackWindow, offlineModelResponded: false)
+                    }
                 } catch { fail("The synthetic canvas/export check failed: " + error.localizedDescription, code: 1) }
             }
     }
 
-    private static func finish(store: BoardStore, mainWindow: NSWindow, feedbackWindow: NSWindow) {
+    private static func checkOfflineAssistant(workspace: Workspace, window: NSWindow, output: URL) async throws {
+        workspace.showInspector = true
+        workspace.inspectorTab = "AI"
+        window.makeKeyAndOrderFront(nil)
+        let requests = [
+            ("spelling", TextAssistantTask.spelling.request(for: "The measurment is 120 mm.")),
+            ("summarise", "Summarise this briefly. A motor drives a pump. The pump fills a tank. A float switch stops the motor when the tank is full."),
+            ("explain", "Explain this simply. A circuit is closed when there is a complete path for current. An open switch breaks the path."),
+            ("steps", "List the two steps in this method. First, switch off the device. Next, disconnect the power cable.")
+        ]
+        var evidence: [String: String] = [:]
+        for (label, prompt) in requests {
+            workspace.conversation.clear()
+            guard workspace.conversation.send(text: prompt, attachBoard: nil, mode: .bundled) else {
+                throw SmokeError.invalid(workspace.conversation.error ?? "Bundled model request did not start.")
+            }
+            let deadline = Date().addingTimeInterval(80)
+            while workspace.conversation.busy && Date() < deadline {
+                try await Task.sleep(for: .milliseconds(100))
+            }
+            guard !workspace.conversation.busy,
+                  let reply = workspace.conversation.messages.last,
+                  reply.role == "assistant", reply.route == AIAssistantRoute.bundled.rawValue,
+                  reply.text.count >= 20, !workspace.conversation.cloudConnectionVerified else {
+                throw SmokeError.invalid(workspace.conversation.error ?? "Bundled model did not return an offline text response.")
+            }
+            evidence[label] = reply.text
+        }
+        try JSONEncoder().encode(evidence).write(to: output.appendingPathComponent("offline-assistant.json"), options: .atomic)
+        if let view = window.contentView {
+            try snapshot(view, at: output.appendingPathComponent("shipping-offline-assistant.png"))
+        }
+    }
+
+    private static func finish(store: BoardStore, mainWindow: NSWindow, feedbackWindow: NSWindow, offlineModelResponded: Bool) {
         guard let context else { return }
         do {
             guard let feedbackView = feedbackWindow.contentView else { throw SmokeError.invalid("No feedback view.") }
@@ -136,15 +187,16 @@ enum ReleaseSmoke {
             let requiredResources = ["AppIcon.icns", "MathSymbols/deTeX.mlmodel", "MathSymbols/symbols.json",
                 "MathSymbols/PROVENANCE.md", "THIRD_PARTY_NOTICES.md"]
             let resources = requiredResources.map { (path: $0, present: FileManager.default.fileExists(atPath: resourceRoot.appendingPathComponent($0).path)) }
-            guard resources.allSatisfy(\.present), ReleaseSupport.version == "0.2.0",
-                  ReleaseSupport.build == "2", Bundle.main.bundleIdentifier == "com.karimeldamaty.karimink",
+            guard resources.allSatisfy(\.present), ReleaseSupport.version == "0.3.1",
+                  ReleaseSupport.build == "2", Bundle.main.bundleIdentifier == "com.karimeldamaty.velin-offline-preview",
                   store.boards.isEmpty else { throw SmokeError.invalid("Version, branding, resources or isolated storage check failed.") }
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             let checks = ["shippingMainEntryPoint": true, "mainWindowVisible": mainWindow.isVisible,
                 "feedbackRendered": feedbackWindow.isVisible, "emptyTemporaryLibrary": store.boards.isEmpty,
                 "isolatedLibrary": store.directory.resolvingSymlinksInPath() == context.library,
-                "bundledResourcesPresent": resources.allSatisfy(\.present), "noCloudRequestInvoked": true, "syntheticCanvasRendered": true, "syntheticExportsWritten": true, "noAutomaticSelection": true]
+                "bundledResourcesPresent": resources.allSatisfy(\.present), "noCloudRequestInvoked": true, "syntheticCanvasRendered": true, "syntheticExportsWritten": true, "noAutomaticSelection": true,
+                "pdfMarginsAndRotation": true, "editablePDFReopened": true, "currentPageImages": true, "localShapeFits": true, "offlineModelResponded": offlineModelResponded]
             let receipt = Receipt(status: "passed", version: ReleaseSupport.version, build: ReleaseSupport.build,
                 bundleIdentifier: Bundle.main.bundleIdentifier!, library: context.library.path, nativeFeedbackCapture: nativeFeedback,
                 windowTitle: mainWindow.title, checks: checks, resources: requiredResources)

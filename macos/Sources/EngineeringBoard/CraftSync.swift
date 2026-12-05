@@ -32,7 +32,7 @@ struct CraftConnection: Codable {
 /// stored in UserDefaults, drawing files, exports or diagnostic output.
 enum CraftConnectionKeychain {
     private static var query: [String: Any] {
-        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "local.engineeringboard.craft",
+        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "com.karimeldamaty.velin-offline-preview.craft",
          kSecAttrAccount as String: "api-connection"]
     }
     static func save(_ connection: CraftConnection) throws {

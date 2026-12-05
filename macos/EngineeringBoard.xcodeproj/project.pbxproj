@@ -135,6 +135,16 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = F04FA69546CBC53A6E6F8DAE;
 		};
+		6905BC8F6762BB4B0C7B4C01 = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Sources/EngineeringBoard/BundledAssistant.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		091B50A1BC8AAE9CF5EE1CF4 = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = 6905BC8F6762BB4B0C7B4C01;
+		};
 		198B6B51B91E4D4A31A6E16D = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -265,6 +275,16 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = 6152C948526F14C5829C3677;
 		};
+		3E82D9432CC788967B25A528 = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Sources/EngineeringBoard/HeldShapeModel.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		9B432A7F672D15BABD74E3FB = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = 3E82D9432CC788967B25A528;
+		};
 		449462E6143E4E260BB786B1 = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -324,6 +344,16 @@
 		A8CF8771914A7E5679A921A9 = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = 311B690022717FAABD7BBF29;
+		};
+		FC9276FF0AB558D65C4AC83F = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Sources/EngineeringBoard/PDFPaper.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		40D5E7A2026B88A6626AA5B9 = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = FC9276FF0AB558D65C4AC83F;
 		};
 		39C4030E0DC2C9032E8F0CCA = {
 			"isa" = "PBXFileReference";
@@ -414,6 +444,16 @@
 		224F58770FE04A4C04488EB1 = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = 87043861C9629C59A77CAFA9;
+		};
+		D55119E439D2F4469863172A = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Sources/EngineeringBoard/StudyReleaseCheck.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		83FD15596CF2889886ECE91D = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = D55119E439D2F4469863172A;
 		};
 		E2D3AB62E574B9C1F1A5B0D4 = {
 			"isa" = "PBXFileReference";
@@ -687,7 +727,7 @@
 			"isa" = "PBXFileReference";
 			"explicitFileType" = "wrapper.application";
 			"includeInIndex" = 0;
-			"path" = "SketchGlide.app";
+			"path" = "Velin Offline Preview.app";
 			"sourceTree" = "BUILT_PRODUCTS_DIR";
 		};
 		135E17488D6540F9E45BE552 = {
@@ -713,6 +753,7 @@
 				215C6A79760E770D763129C3,
 				9D64C20E8728BD41DA27283A,
 				F04FA69546CBC53A6E6F8DAE,
+				6905BC8F6762BB4B0C7B4C01,
 				198B6B51B91E4D4A31A6E16D,
 				4B91255717E81F6D4E1F96A2,
 				386CB46749D2461078E2A40D,
@@ -726,12 +767,14 @@
 				3B949D1A0053CDCEB6AF89B5,
 				D11573571561E49A02EED48E,
 				6152C948526F14C5829C3677,
+				3E82D9432CC788967B25A528,
 				449462E6143E4E260BB786B1,
 				E70C763539B85957B78377BC,
 				2DA0ACA7A0962566279559CD,
 				EAEBD49292FC9B4648CE59B0,
 				35FEE807965A65D0BE50FA88,
 				311B690022717FAABD7BBF29,
+				FC9276FF0AB558D65C4AC83F,
 				39C4030E0DC2C9032E8F0CCA,
 				87FB804338D017B5ADBBBBFF,
 				E945D5C37D16DA2AF300E800,
@@ -741,6 +784,7 @@
 				308BDC82E005A773DA926574,
 				F4BF2442E0BA54DC98DA11BA,
 				87043861C9629C59A77CAFA9,
+				D55119E439D2F4469863172A,
 				E2D3AB62E574B9C1F1A5B0D4,
 				33693D2C44AB53AF81AF0B6B,
 				6C3FCD549E65EDB31D7D8679,
@@ -833,6 +877,7 @@
 				06C936C556AAFE93C40A3354,
 				2557639C73FBA5F512AD582D,
 				C0422FB0948D19A9B6299755,
+				091B50A1BC8AAE9CF5EE1CF4,
 				07ACC8B054A5EE3F8E6B299D,
 				094901799DE33531476BB463,
 				D4270652E5D2989CDF40699E,
@@ -846,12 +891,14 @@
 				ED64032A0931D1C7FC09B6DD,
 				43D958723BA3EF06F322DAA4,
 				5E3C2A2A7F29A020F839C596,
+				9B432A7F672D15BABD74E3FB,
 				62A45EB3FC55D33560E05565,
 				B886A3CAB78014A9D4BE4B6A,
 				2A0A4100706E4A75C2B5ED4F,
 				1638F7DE74344284116491FE,
 				144F5B7164DE75FBC889EB2C,
 				A8CF8771914A7E5679A921A9,
+				40D5E7A2026B88A6626AA5B9,
 				6CCE023848ED074C3A341759,
 				9F1FA77B34A40D7CAB0C228B,
 				37B4E6496773381E2DCAB27B,
@@ -861,6 +908,7 @@
 				42E90755433B05B3C3EE7103,
 				7CBBB2CECB2FB06182F89545,
 				224F58770FE04A4C04488EB1,
+				83FD15596CF2889886ECE91D,
 				9EA3626C420BD6BE5ADF55AF,
 				ED04936D9A1DA7E592E2CABE,
 				644A2A2EF2E029330DAECF9C,
@@ -974,10 +1022,10 @@
 		9B8C73A3CB83D613F0883833 = {
 			"isa" = "XCBuildConfiguration";
 			"buildSettings" = {
-				"PRODUCT_NAME" = "SketchGlide";
+				"PRODUCT_NAME" = "Velin Offline Preview";
 				"PRODUCT_MODULE_NAME" = "EngineeringBoard";
 				"EXECUTABLE_NAME" = "EngineeringBoard";
-				"PRODUCT_BUNDLE_IDENTIFIER" = "com.karimeldamaty.karimink";
+				"PRODUCT_BUNDLE_IDENTIFIER" = "com.karimeldamaty.velin-offline-preview";
 				"INFOPLIST_FILE" = "Info.plist";
 				"GENERATE_INFOPLIST_FILE" = "NO";
 				"CODE_SIGN_IDENTITY" = "-";
@@ -990,7 +1038,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				"MARKETING_VERSION" = "0.2.0";
+				"MARKETING_VERSION" = "0.3.1";
 				"CURRENT_PROJECT_VERSION" = "2";
 			};
 			"name" = "Debug";
@@ -998,10 +1046,10 @@
 		9205E39E05FFBA7BF0C116BA = {
 			"isa" = "XCBuildConfiguration";
 			"buildSettings" = {
-				"PRODUCT_NAME" = "SketchGlide";
+				"PRODUCT_NAME" = "Velin Offline Preview";
 				"PRODUCT_MODULE_NAME" = "EngineeringBoard";
 				"EXECUTABLE_NAME" = "EngineeringBoard";
-				"PRODUCT_BUNDLE_IDENTIFIER" = "com.karimeldamaty.karimink";
+				"PRODUCT_BUNDLE_IDENTIFIER" = "com.karimeldamaty.velin-offline-preview";
 				"INFOPLIST_FILE" = "Info.plist";
 				"GENERATE_INFOPLIST_FILE" = "NO";
 				"CODE_SIGN_IDENTITY" = "-";
@@ -1014,7 +1062,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				"MARKETING_VERSION" = "0.2.0";
+				"MARKETING_VERSION" = "0.3.1";
 				"CURRENT_PROJECT_VERSION" = "2";
 			};
 			"name" = "Release";
@@ -1036,7 +1084,7 @@
 				"GENERATE_INFOPLIST_FILE" = "YES";
 				"CODE_SIGN_IDENTITY" = "-";
 				"CODE_SIGN_STYLE" = "Manual";
-				"TEST_HOST" = "$(BUILT_PRODUCTS_DIR)/SketchGlide.app/Contents/MacOS/EngineeringBoard";
+				"TEST_HOST" = "$(BUILT_PRODUCTS_DIR)/Velin Offline Preview.app/Contents/MacOS/EngineeringBoard";
 				"BUNDLE_LOADER" = "$(TEST_HOST)";
 				"LD_RUNPATH_SEARCH_PATHS" = (
 					"$(inherited)",
@@ -1054,7 +1102,7 @@
 				"GENERATE_INFOPLIST_FILE" = "YES";
 				"CODE_SIGN_IDENTITY" = "-";
 				"CODE_SIGN_STYLE" = "Manual";
-				"TEST_HOST" = "$(BUILT_PRODUCTS_DIR)/SketchGlide.app/Contents/MacOS/EngineeringBoard";
+				"TEST_HOST" = "$(BUILT_PRODUCTS_DIR)/Velin Offline Preview.app/Contents/MacOS/EngineeringBoard";
 				"BUNDLE_LOADER" = "$(TEST_HOST)";
 				"LD_RUNPATH_SEARCH_PATHS" = (
 					"$(inherited)",
@@ -1098,7 +1146,7 @@
 			"dependencies" = (
 			);
 			"name" = "EngineeringBoard";
-			"productName" = "SketchGlide";
+			"productName" = "Velin Offline Preview";
 			"productReference" = EEF86F380E567E318C982FAC;
 			"productType" = "com.apple.product-type.application";
 		};

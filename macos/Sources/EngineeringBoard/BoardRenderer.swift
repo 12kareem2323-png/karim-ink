@@ -24,8 +24,18 @@ enum BoardRenderer {
         context.setShouldAntialias(true)
         context.clip(to: CGRect(x: 0, y: 0, width: board.width, height: board.height))
         drawBackground(board, context: context)
-        for element in board.elements { draw(element: element, on: board, context: context) }
+        board.pdfPaper?.draw(in: context.boundingBoxOfClipPath, context: context)
+        drawInk(board: board, in: nil, context: context)
         context.restoreGState()
+    }
+
+    static func drawInk(board: Board, in clip: CGRect?, context: CGContext) {
+        for highlights in [true, false] {
+            for element in board.elements where (element.kind == .stroke && element.pen == .highlighter) == highlights {
+                if let clip, element.rotation == 0 && !element.bounds.intersects(clip) { continue }
+                draw(element: element, on: board, context: context)
+            }
+        }
     }
 
     static func visibleColor(_ color: InkColor, board: Board) -> NSColor {

@@ -297,7 +297,7 @@ final class Sketch3DState: ObservableObject {
     /// A changed or corrupt draft is preserved, never silently replaced.
     func configureDraft(boardID: UUID, sourceID: UUID?, directory: URL? = nil) {
         let base = directory ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-            .appendingPathComponent("EngineeringBoard/3D Drafts", isDirectory: true)
+            .appendingPathComponent("Velin Offline Preview/3D Drafts", isDirectory: true)
         draftURL = base.appendingPathComponent("\(boardID.uuidString)-\(sourceID?.uuidString ?? "new").karim3d")
         do {
             try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)

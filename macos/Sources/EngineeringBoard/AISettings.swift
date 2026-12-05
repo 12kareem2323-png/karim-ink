@@ -23,7 +23,7 @@ enum AIKeychain {
         return .unavailable
     }
 
-    private static let service = "local.engineeringboard.openai"
+    private static let service = "com.karimeldamaty.velin-offline-preview.openai"
     private static let account = "api-key"
 
     private static var query: [String: Any] {

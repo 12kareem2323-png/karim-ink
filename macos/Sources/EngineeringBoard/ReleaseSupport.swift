@@ -3,7 +3,8 @@ import AppKit
 
 /// Publisher links come from the signed bundle. Private files and credentials are never attached.
 enum ReleaseSupport {
-    static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.2.0" }
+    static var appName: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Velin Offline Preview" }
+    static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.3.1" }
     static var build: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "2" }
     static var repository: URL? { validatedURL("KarimRepositoryURL", hosts: ["github.com"]) }
     static var website: URL? { validatedURL("KarimWebsiteURL", hosts: nil) }
@@ -21,7 +22,7 @@ enum ReleaseSupport {
         #else
         let architecture="Intel (x86_64)"
         #endif
-        return "SketchGlide \(version) (build \(build))\nmacOS \(os.majorVersion).\(os.minorVersion).\(os.patchVersion)\n\(architecture)"
+        return "\(appName) \(version) (build \(build))\nmacOS \(os.majorVersion).\(os.minorVersion).\(os.patchVersion)\n\(architecture)"
     }
     static func issueURL(title: String, body: String) -> URL? {
         guard let repository else { return nil }
@@ -45,8 +46,8 @@ struct ReleaseSupportView: View {
     var body: some View {
         ScrollView {
             VStack(alignment:.leading,spacing:16) {
-                Text("Help shape SketchGlide").font(.title2.weight(.semibold))
-                Text("0.2 Test is a personal project made by Karim Eldamaty. Help improve it with feedback or a contribution on GitHub.").foregroundStyle(.secondary)
+                Text("Help shape Velin").font(.title2.weight(.semibold))
+                Text("Velin is a personal project made by Karim Eldamaty. Help improve it with feedback or a contribution on GitHub.").foregroundStyle(.secondary)
                 Picker("Feedback type",selection:$kind) { ForEach(["Bug report","Feature idea","Tablet feedback"],id:\.self) { Text($0) } }
                 TextField("Short summary",text:$summary)
                 Text("Describe what happened, what you expected, and how to repeat it.").font(.caption).foregroundStyle(.secondary)
@@ -67,7 +68,7 @@ struct ReleaseSupportView: View {
         }
     }
     private func saveFeedback() {
-        let panel=NSSavePanel();panel.nameFieldStringValue="SketchGlide-feedback.txt"
+        let panel=NSSavePanel();panel.nameFieldStringValue="Velin-preview-feedback.txt"
         guard panel.runModal() == .OK,let url=panel.url else{return}
         do {try feedback.write(to:url,atomically:true,encoding:.utf8);status="Feedback saved."}
         catch {status="Feedback could not be saved: \(error.localizedDescription)"}

@@ -4,13 +4,15 @@ import FoundationModels
 #endif
 
 enum AIAssistantMode: String, CaseIterable, Identifiable {
+    case bundled = "Included offline model"
     case automatic = "Auto"
-    case local = "On this Mac"
+    case local = "Apple Intelligence"
     case cloud = "OpenAI"
     var id: String { rawValue }
 }
 
 enum AIAssistantRoute: String {
+    case bundled = "Offline model"
     case local = "On this Mac"
     case cloud = "OpenAI API"
 }
@@ -23,6 +25,7 @@ struct AILocalAvailability: Equatable {
 enum AIRouting {
     static func route(text: String, hasBoard: Bool, historyCharacters: Int,
                       mode: AIAssistantMode) -> AIAssistantRoute {
+        if mode == .bundled { return .bundled }
         if hasBoard || mode == .cloud { return .cloud }
         if mode == .local { return .local }
         let lower = text.lowercased()

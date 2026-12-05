@@ -153,8 +153,8 @@ final class AITextReview: ObservableObject {
         guard reviewed.count <= 1200 else {
             error = "Use a shorter section (up to 1,200 characters) for local wording correction, or choose OpenAI."; return
         }
-        guard AILocalAssistant.availability.available else {
-            error = AILocalAssistant.availability.explanation; return
+        guard BundledAssistant.availability.available || AILocalAssistant.availability.available else {
+            error = BundledAssistant.availability.explanation; return
         }
         error = nil; busy = true
         let id = UUID(); requestID = id
@@ -165,7 +165,12 @@ final class AITextReview: ObservableObject {
                 if self.requestID == id { self.busy = false; self.requestID = nil; self.pendingTask = nil }
             }
             do {
-                let reply = try await AILocalAssistant.respond(text: source, history: [], instructions: "Correct only spelling, punctuation and grammar. Preserve all numbers, equations, units, technical terms and meaning. Return only the corrected text. Do not add facts or commentary.")
+                let reply: String
+                if BundledAssistant.availability.available {
+                    reply = try await BundledAssistant.respond(text: TextAssistantTask.spelling.request(for: source), history: [])
+                } else {
+                    reply = try await AILocalAssistant.respond(text: source, history: [], instructions: "Correct spelling only. Preserve all numbers, formulas and units. Return only the corrected text.")
+                }
                 try Task.checkCancellation()
                 guard self.requestID == id else { return }
                 self.reviewed = reply; self.suggestions = []
@@ -179,7 +184,7 @@ final class AITextReview: ObservableObject {
 
     func cancel(silent: Bool = false) {
         pendingTask?.cancel(); pendingTask = nil; requestID = nil; busy = false
-        if !silent { status = "Cloud request stopped. Completed provider work may still be billed." }
+        if !silent { status = "Review stopped." }
     }
 }
 
@@ -245,7 +250,7 @@ struct AIHandwritingReview: View {
                 Menu("Local improvements") {
                     Button("Check spelling") { review.checkSpelling() }
                     Button("Improve with on-device model") { review.improveOnThisMac() }
-                        .disabled(!AILocalAssistant.availability.available)
+                        .disabled(!BundledAssistant.availability.available && !AILocalAssistant.availability.available)
                 }
                     .disabled(!hasText || session.recognitionBusy || review.busy)
                 Spacer()

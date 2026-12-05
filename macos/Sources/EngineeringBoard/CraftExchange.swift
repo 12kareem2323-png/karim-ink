@@ -21,6 +21,7 @@ enum CraftExchange {
     }
 
     static func scene(board: Board) throws -> [String: Any] {
+        guard board.pdfPaper == nil else { throw BoardFileError.invalid("use Export → PDF to include the original pages and margin notes in Craft.") }
         try BoardFile.validate(board)
         var elements: [[String: Any]] = []
         var files: [String: Any] = [:]

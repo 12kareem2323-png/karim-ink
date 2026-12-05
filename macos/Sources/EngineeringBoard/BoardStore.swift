@@ -13,7 +13,7 @@ enum BoardFileError: LocalizedError {
         switch self {
         case .invalid(let reason): return "This drawing can't be opened or saved: \(reason)"
         case .tooLarge: return "This drawing file is larger than the supported 256 MB limit. The original file has been kept."
-        case .unsupportedVersion(let version): return "This drawing uses file version \(version). This app supports version 1. The original file has been kept."
+        case .unsupportedVersion(let version): return "This drawing uses file version \(version). This app supports drawing versions 1 and 2. The original file has been kept."
         }
     }
 }
@@ -25,10 +25,14 @@ enum BoardFile {
     static let projectType = UTType(exportedAs: "com.engineeringboard.drawing", conformingTo: .json)
 
     static func validate(_ board: Board) throws {
-        guard board.version == 1 else { throw BoardFileError.unsupportedVersion(board.version) }
+        guard board.version == 1 || board.version == 2 else { throw BoardFileError.unsupportedVersion(board.version) }
         guard board.width.isFinite, board.height.isFinite,
-              board.width >= 1, board.height >= 1, board.width <= 30_000, board.height <= 30_000 else {
+              board.width >= 1, board.height >= 1, board.width <= 30_000, board.height <= (board.pdfPaper == nil ? 30_000 : 950_000) else {
             throw BoardFileError.invalid("the canvas dimensions must be between 1 and 30,000 drawing points.")
+        }
+        guard board.pdfPaper == nil || board.version == 2 else { throw BoardFileError.invalid("PDF notebooks require file version 2.") }
+        if let paper = board.pdfPaper, board.width != paper.width || board.height != paper.height {
+            throw BoardFileError.invalid("the PDF page layout does not match this drawing.")
         }
         guard board.pointsPerMM.isFinite, (0.01...1_000_000).contains(board.pointsPerMM),
               board.scaleDenominator.isFinite, (0.001...1_000_000).contains(board.scaleDenominator),
@@ -147,7 +151,7 @@ final class BoardStore: ObservableObject {
 
     init(directory: URL? = nil) {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        self.directory = directory ?? base.appendingPathComponent("EngineeringBoard/Boards", isDirectory: true)
+        self.directory = directory ?? base.appendingPathComponent("Velin Offline Preview/Boards", isDirectory: true)
         let firstLaunch = directory == nil && !FileManager.default.fileExists(atPath: self.directory.path)
         do {
             try FileManager.default.createDirectory(at: self.directory, withIntermediateDirectories: true)
@@ -390,8 +394,8 @@ final class BoardStore: ObservableObject {
     @discardableResult
     func importBoard() -> Board? {
         let panel = NSOpenPanel()
-        panel.title = "Import an editable drawing"
-        panel.allowedContentTypes = [BoardFile.projectType, .json]
+        panel.title = "Open a drawing, PDF or image"
+        panel.allowedContentTypes = [BoardFile.projectType, .json, .pdf, .image]
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
         guard panel.runModal() == .OK, let url = panel.url else { return nil }
@@ -409,7 +413,15 @@ final class BoardStore: ObservableObject {
     func importBoard(from url: URL) throws -> Board {
         let access = url.startAccessingSecurityScopedResource()
         defer { if access { url.stopAccessingSecurityScopedResource() } }
-        var board = try BoardFile.read(from: url)
+        var board: Board
+        if url.pathExtension.lowercased() == "pdf" {
+            board = try PDFPaper.board(from: url)
+        } else if UTType(filenameExtension: url.pathExtension)?.conforms(to: .image) == true {
+            let data = try SafeImage.readFile(url)
+            let object = try SafeImage.element(data, at: CGPoint(x: 36, y: 36), maxEdge: 1440)
+            board = Board(title: url.deletingPathExtension().lastPathComponent, background: .plain,
+                          width: object.points[1].x + 36, height: object.points[1].y + 36, elements: [object])
+        } else { board = try BoardFile.read(from: url) }
         // Import is always a new drawing, including imports of a previous export.
         board.id = UUID()
         board.modified = Date()

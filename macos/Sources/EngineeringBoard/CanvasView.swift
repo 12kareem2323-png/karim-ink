@@ -32,8 +32,10 @@ struct CanvasRecordingFrameKey: Equatable {
 struct BoardCanvas: NSViewRepresentable {
     @ObservedObject var session: DrawingSession
     var recorder: MacCanvasRecorder? = nil
+    var openPDF: ((URL) -> Void)? = nil
     func makeNSView(context: Context) -> EngineeringCanvasView {
         let view = EngineeringCanvasView(session: session)
+        view.openPDF = openPDF
         recorder?.attach(view)
         return view
     }
@@ -43,6 +45,7 @@ struct BoardCanvas: NSViewRepresentable {
 @MainActor
 final class EngineeringCanvasView: NSView {
     var session: DrawingSession
+    var openPDF: ((URL) -> Void)?
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { true }
     private var startPoint: CGPoint?
@@ -84,6 +87,8 @@ final class EngineeringCanvasView: NSView {
     }
     private var elementOrder: [UUID: Int] = [:]
     private var indexedRevision = -1
+    private var fittedPDFSession: ObjectIdentifier?
+    private var scheduledHoldPoint = CGPoint.zero
     private var holdTimer: Timer?
     private var heldShape = false
     private var rawInkBeforeHold: DrawingElement?
@@ -162,11 +167,32 @@ final class EngineeringCanvasView: NSView {
     }
     override func layout() {
         super.layout()
+        scheduleInitialPDFFit()
         // Only a window viewport becomes a Metal texture, even at 1600% zoom.
         metalInk.frame = bounds; committedForeground.frame = bounds; penHover.frame = bounds
         updateMetalPreview()
         updatePenHover()
         needsDisplay = true
+    }
+
+    private func scheduleInitialPDFFit() {
+        guard session.board.pdfPaper != nil, fittedPDFSession != ObjectIdentifier(session),
+              bounds.width > 100, bounds.height > 140 else { return }
+        fittedPDFSession = ObjectIdentifier(session)
+        DispatchQueue.main.async { [weak self, weak current = session] in
+            guard let self, self.session === current else { return }
+            self.fitCurrentPDFPage()
+        }
+    }
+
+    private func fitCurrentPDFPage() {
+        guard let paper = session.board.pdfPaper, bounds.width > 100, bounds.height > 140 else { return }
+        let index = session.currentPDFPage, sheet = paper.sheet(index)
+        let zoom = min(4, max(0.05, min((bounds.width - 36)/sheet.width, (bounds.height - 100)/sheet.height)))
+        session.finishActiveInput?()
+        zoomAlreadyAnchored = true
+        session.zoom = zoom
+        session.cameraOffset = CGPoint(x: -(bounds.width/zoom - sheet.width)/2, y: sheet.minY - 76/zoom)
     }
 
     override func viewDidMoveToWindow() {
@@ -216,6 +242,7 @@ final class EngineeringCanvasView: NSView {
             clearGesture()
             tabletContactDeviceID = nil; lastTabletSignature = nil
             installTabletActionHook()
+            scheduleInitialPDFFit()
         }
         if !replacing, lastZoom > 0, lastZoom != session.zoom, session.cameraOffset == lastCamera, !zoomAlreadyAnchored {
             let anchor = hoverLocation ?? CGPoint(x: bounds.midX, y: bounds.midY)
@@ -279,6 +306,8 @@ final class EngineeringCanvasView: NSView {
         if !erasingIDs.isEmpty { displayBoard.elements.removeAll { erasingIDs.contains($0.id) } }
         let world = visibleWorldRect
         drawWorldBackground(world, context: context)
+        displayBoard.pdfPaper?.draw(in: world.intersection(context.boundingBoxOfClipPath), context: context,
+                                    previewDensity: session.zoom * (window?.backingScaleFactor ?? 2))
         refreshSpatialIndex()
         let highlighting = previewElement?.kind == .stroke && previewElement?.pen == .highlighter && includeMetalPreview
         let transient = previewElements != nil || !erasingIDs.isEmpty || activeSymbolID != nil
@@ -566,6 +595,7 @@ final class EngineeringCanvasView: NSView {
         if tabletContactDeviceID != nil && !stampContact { tabletContactStarted = false }
     }
     private func installTabletActionHook() {
+        session.fitPDFPage = { [weak self] in self?.fitCurrentPDFPage() }
         session.finishActiveInput = { [weak self] in self?.finishInputBeforeSessionChange() }
         session.tabletActionWillPerform = { [weak self] action in self?.prepareForTabletAction(action) }
     }
@@ -786,9 +816,10 @@ final class EngineeringCanvasView: NSView {
         if let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] {
             for url in urls {
                 do {
+                    if url.pathExtension.lowercased() == "pdf", let openPDF { openPDF(url); return true }
                     let data = try SafeImage.readFile(url)
                     return addImage(data: data, at: point)
-                } catch { session.error = error.localizedDescription }
+                } catch { session.error = error.localizedDescription; return false }
             }
         }
         if let data = pasteboard.data(forType: .png) ?? pasteboard.data(forType: .tiff) { return addImage(data: data, at: point) }
@@ -867,10 +898,7 @@ final class EngineeringCanvasView: NSView {
     @discardableResult
     private func addImage(data: Data, at origin: CGPoint) -> Bool {
         do {
-            let image = try SafeImage.decode(data)
-            let width = min(500, session.board.width * 0.6), ratio = image.size.height / max(1, image.size.width)
-            session.add(DrawingElement(kind: .image, points: [InkPoint(x: origin.x, y: origin.y), InkPoint(x: origin.x + width, y: origin.y + width * ratio)], imageData: data))
-            session.status = "Image added • select to move or resize"
+            try session.insertImage(data, at: origin)
             return true
         } catch {
             session.error = error.localizedDescription
@@ -1117,8 +1145,14 @@ final class EngineeringCanvasView: NSView {
         needsDisplay = true
     }
     private func scheduleHold() {
-        holdTimer?.invalidate(); holdTimer = nil
-        guard session.autoShape, previewElement?.kind == .stroke else { return }
+        guard session.autoShape, previewElement?.kind == .stroke, let point = currentPoint ?? startPoint else { return }
+        if let timer = holdTimer {
+            guard hypot(point.x - scheduledHoldPoint.x, point.y - scheduledHoldPoint.y) * session.zoom > 2 else { return }
+            scheduledHoldPoint = point
+            timer.fireDate = Date().addingTimeInterval(0.5)
+            return
+        }
+        scheduledHoldPoint = point
         let timer = Timer(timeInterval: 0.5, target: self, selector: #selector(snapHeldInk(_:)), userInfo: nil, repeats: false)
         holdTimer = timer; RunLoop.main.add(timer, forMode: .common)
     }
@@ -1137,7 +1171,7 @@ final class EngineeringCanvasView: NSView {
     }
     private func correctedShape(_ element: DrawingElement) -> DrawingElement {
         guard element.points.count >= 3, element.pen != .highlighter, element.pen != .airbrush else { return element }
-        let points = element.points.map(\.cg), first = points[0], last = points.last!
+        let points = HeldShapeModel.samples(element.points), first = points[0], last = points.last!
         let raw = points.reduce(CGRect.null) { $0.union(CGRect(origin: $1, size: .zero)) }
         let diagonal = hypot(raw.width, raw.height)
         guard diagonal * session.zoom > 20 else { return element }
@@ -1148,29 +1182,22 @@ final class EngineeringCanvasView: NSView {
             result.kind = .line; result.points = [element.points[0], element.points.last!]; return result
         }
         guard points.count >= 8, endDistance < diagonal * 0.22, pathLength > diagonal * 1.65 else { return element }
-        let center = CGPoint(x: raw.midX, y: raw.midY), rx = raw.width / 2, ry = raw.height / 2
-        guard rx * session.zoom > 8, ry * session.zoom > 8 else { return element }
-        let ellipseError = points.reduce(0.0) { $0 + abs(hypot(($1.x - center.x) / rx, ($1.y - center.y) / ry) - 1) } / Double(points.count)
-        let edgeError = points.reduce(0.0) { sum, point in sum + min(abs(point.x - raw.minX), abs(point.x - raw.maxX), abs(point.y - raw.minY), abs(point.y - raw.maxY)) } / Double(points.count)
-        let coversCorners = corners(raw).allSatisfy { corner in points.contains { hypot($0.x - corner.x, $0.y - corner.y) < diagonal * 0.12 } }
-        if coversCorners && edgeError < min(raw.width, raw.height) * 0.08 {
-            result.kind = .rectangle
-        } else if ellipseError < 0.11 {
-            result.kind = .ellipse
-        } else {
-            let closed = points + [first]
-            var simplified = simplify(closed, tolerance: diagonal * 0.06)
-            if let final = simplified.last, hypot(first.x - final.x, first.y - final.y) < diagonal * 0.1 { simplified.removeLast() }
-            if simplified.count == 3 {
-                let twiceArea = abs((simplified[1].x - simplified[0].x) * (simplified[2].y - simplified[0].y) - (simplified[1].y - simplified[0].y) * (simplified[2].x - simplified[0].x))
-                if twiceArea > diagonal * diagonal * 0.08 {
-                    result.kind = .triangle; result.points = simplified.map { InkPoint(x: $0.x, y: $0.y) }; return result
-                }
-            }
-            return element
+        guard min(raw.width, raw.height) * session.zoom > 16 else { return element }
+        if let fit = HeldShapeModel.closedFit(points, length: pathLength) {
+            result.kind = fit.kind; result.rotation = fit.angle
+            result.points = [InkPoint(x: fit.rect.minX, y: fit.rect.minY), InkPoint(x: fit.rect.maxX, y: fit.rect.maxY)]
+            return result
         }
-        result.points = [InkPoint(x: raw.minX, y: raw.minY), InkPoint(x: raw.maxX, y: raw.maxY)]
-        return result
+        let closed = points + [first]
+        var simplified = simplify(closed, tolerance: diagonal * 0.06)
+        if let final = simplified.last, hypot(first.x - final.x, first.y - final.y) < diagonal * 0.1 { simplified.removeLast() }
+        if simplified.count == 3 {
+            let twiceArea = abs((simplified[1].x - simplified[0].x) * (simplified[2].y - simplified[0].y) - (simplified[1].y - simplified[0].y) * (simplified[2].x - simplified[0].x))
+            if twiceArea > diagonal * diagonal * 0.08 {
+                result.kind = .triangle; result.points = simplified.map { InkPoint(x: $0.x, y: $0.y) }; return result
+            }
+        }
+        return element
     }
     private func simplify(_ points: [CGPoint], tolerance: CGFloat) -> [CGPoint] {
         guard points.count > 2, let first = points.first, let last = points.last else { return points }
