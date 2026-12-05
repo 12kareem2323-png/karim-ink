@@ -1,0 +1,19 @@
+name: Velin Mac tests
+on:
+  push:
+    branches: [velin/macos-study-preview]
+    paths:
+      - 'macos/**'
+      - '.github/workflows/velin-mac-study-tests.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  swift-tests:
+    runs-on: macos-26
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Run the native Mac test suite with Xcode
+        working-directory: macos
+        run: swift test --jobs 3
