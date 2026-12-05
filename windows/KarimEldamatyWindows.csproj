@@ -8,7 +8,7 @@
     <Nullable>enable</Nullable>
     <AssemblyName>Velin</AssemblyName>
     <RootNamespace>KarimEldamatyWindows</RootNamespace>
-    <Version>1.0.0-test.2</Version>
+    <Version>1.0.0-test.5</Version>
     <Product>Velin</Product>
     <Authors>Karim Eldamaty</Authors>
     <Copyright>Copyright 2026 Karim Eldamaty</Copyright>
@@ -22,6 +22,9 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <NuGetAuditMode>all</NuGetAuditMode>
+    <VelinBundleOfflineAssistant Condition="'$(VelinBundleOfflineAssistant)' == ''">true</VelinBundleOfflineAssistant>
+    <VelinPython Condition="'$(VelinPython)' == '' and '$(OS)' == 'Windows_NT'">python</VelinPython>
+    <VelinPython Condition="'$(VelinPython)' == ''">python3</VelinPython>
   </PropertyGroup>
   <ItemGroup>
     <RuntimeHostConfigurationOption Include="Switch.System.Windows.Input.Stylus.EnablePointerSupport" Value="true" />
@@ -36,4 +39,8 @@
     <None Remove="**/Verification/**/*;**/obj/**/*;**/bin/**/*" />
     <None Remove="Resources/**/*" />
   </ItemGroup>
+  <Target Name="StageOfflineAssistant" AfterTargets="Publish"
+          Condition="'$(RuntimeIdentifier)' == 'win-x64' and '$(VelinBundleOfflineAssistant)' == 'true'">
+    <Exec Command="&quot;$(VelinPython)&quot; &quot;$(MSBuildProjectDirectory)/BuildSupport/bundle_assistant.py&quot; &quot;$(PublishDir).&quot;" />
+  </Target>
 </Project>

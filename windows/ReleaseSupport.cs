@@ -9,6 +9,6 @@ internal static class ReleaseSupport
     public static string Version { get; } =
         typeof(ReleaseSupport).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!
             .InformationalVersion.Split('+')[0];
-    public const string Website = "https://karim-ink.stonyvale1.chatgpt.site/";
+    public const string Website = "https://12kareem2323-png.github.io/karim-ink/karim-eldamaty/";
     public const string Feedback = "https://github.com/12kareem2323-png/karim-ink/issues/new/choose";
 }

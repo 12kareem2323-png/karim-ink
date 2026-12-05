@@ -16,13 +16,18 @@ If an offline recognition tool reports a missing native runtime DLL, use Microso
 - Light, dark and system appearance, floating glass toolbars, and a solid fallback for Windows high contrast, disabled transparency and software rendering.
 - The Mac build 116 ink model runs locally. Use **Ink assist** to pick **Hold to snap**, **Snap on release**, or **Shape snapping off**. Ctrl+Z after a snap restores the freehand ink. Lines stay unselected after drawing.
 - Open a PDF using **PDF** or Ctrl+O. Use **PDF** for page thumbnails, page navigation, source text search and current/range/all export. Ctrl+F opens PDF text search. Search and copy need selectable source text. PDF export preserves the original page contents and adds a high-resolution raster annotation layer. Keep the editable page in Velin to revise your notes.
-- Browse maths and engineering symbols, open the formula and 3D sketch workbenches, and use the local handwriting and single-symbol recognition tools. The optional local assistant uses Ollama. The optional cloud assistant uses your OpenAI API key.
+- Browse maths and engineering symbols, open the formula and 3D sketch workbenches, and use the local handwriting and single-symbol recognition tools. The built-in offline assistant can summarise short text, explain a topic or show steps. It processes text on your PC. Choose a separate Ollama model or your own OpenAI API key in AI settings if you prefer.
 - **PDF → Place PDF pages on a whiteboard** stacks selected pages with room to write around them. On a notebook, use **Paper** to extend the page down or right.
 - **Ink assist → Line angle increments** sets 15°, 30°, 45° or 90° snapping. The bundled ink, text and single-symbol tools work offline on the CPU.
 - **Record** captures the canvas. Choose microphone audio when you want narration. Stop to save an editable Velin replay, an MP4 where Windows media encoding is available, and a separate WAV when you recorded a microphone. Open the replay to watch or make an editable copy of its last page.
 - Windows Ink uses the pressure, tilt and buttons exposed by tablet drivers. XP-Pen, Huion, Wacom, Xencelabs and other brands use that same input route. Pen-specific behaviour depends on the installed driver.
 
 For a black canvas or graphics-driver launch issue, close Velin and start the extracted app with `Velin.exe --safe-graphics`.
+
+## Built-in offline assistant
+
+Open the assistant, paste a short excerpt, choose **Summarise**, **Explain** or **Show steps**, then click **Send**. The ZIP includes Qwen2.5 0.5B Instruct (Q4_0), and its CPU runner loads only for a request. Review generated answers before using them, especially calculations and units. The model weights add about 409 MiB to the extracted app. Actual RAM during generation depends on the machine. A Windows PC without the Microsoft Visual C++ x64 runtime may need the [official redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist).
+
 
 ## Files and updates
 
@@ -34,7 +39,7 @@ On the Library screen, select **Check for updates…**. The editor has the same 
 
 ## Build from source
 
-Use the .NET 10 SDK and Python 3.11 or later. To build the Windows x64 app, run these commands from the repository root.
+Use the .NET 10 SDK and Python 3.11 or later. Publishing downloads and verifies the pinned offline assets on the first run. Set `VELIN_AI_ASSETS` to reuse a cache containing the exact source files. To build the Windows x64 app, run these commands from the repository root.
 
 ```powershell
 dotnet restore windows/KarimEldamatyWindows.csproj --runtime win-x64 --locked-mode

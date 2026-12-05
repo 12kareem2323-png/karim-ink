@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
 namespace KarimEldamatyWindows;
@@ -63,36 +64,93 @@ internal static class WindowsDeliveryChecks
 
     internal static async Task ReplayAsync(MainWindow window, string output)
     {
-        var recording = new CanvasRecording(window.Canvas, () => window.Canvas.VisualRevision);
+        var first = new Board { Title = "First lesson tab", Background = "Plain", Width = 1000, Height = 700 };
+        first.Elements.Add(LessonMarker(first, InkColor.Red));
+        if (!await window.Store.SaveAsync(first)) throw new IOException(window.Store.Error);
+        var book = new PdfBook(window.Store);
+        var pdf = await book.ImportAsync(Path.Combine(output, "base-fixture.pdf"));
+        var second = await book.GetPageAsync(pdf, 2);
+        await window.HomeAsync();
+
         var projectPath = Path.Combine(output, "velin-replay-test.velinreplay");
         var before = Process.GetCurrentProcess().TotalProcessorTime;
         var started = Stopwatch.StartNew();
-        await recording.StartAsync(audio: false);
+        await window.StartLessonRecordingAsync(projectPath, withAudio: false);
         try
         {
-            await Task.Delay(700);
-            window.Session.AddText("The next step", 420, 230, 42);
-            await Task.Delay(900);
-            window.Session.Commit(new() { Kind = "line", Points = [new(415, 281), new(680, 281)], Width = 3, Color = InkColor.Blue });
-            await Task.Delay(1000);
-            var saved = await recording.StopAsync(projectPath, BoardCodec.Clone(window.Session.Board));
+            await window.OpenBoardAsync(first);
+            await Task.Delay(500);
+            await window.HomeAsync();
+            await Task.Delay(400);
+            if (!window.IsLessonRecording || File.Exists(projectPath))
+                throw new InvalidOperationException("Returning to the library ended the live recording.");
+
+            await window.OpenBoardAsync(second);
+            window.Session.Commit(LessonMarker(second, InkColor.Blue));
+            window.Session.AddText("The next step", second.Width * .3, second.Height * .65, 34);
+            await Task.Delay(500);
+            if (!window.IsLessonRecording || File.Exists(projectPath))
+                throw new InvalidOperationException("Opening a PDF ended the live recording.");
+
+            // Stop from the library to verify the last teaching board is retained.
+            await window.HomeAsync();
+            var saved = await window.SaveLessonRecordingAsync();
             using var replay = new ReplayProject(projectPath);
-            if (replay.Index.HasAudio || replay.Index.FrameTimesMs.Length < 2 ||
+            if (replay.Index.HasAudio || replay.Index.FrameTimesMs.Length < 3 ||
                 !replay.ReadBoard().Elements.Any(e => e.Text == "The next step"))
-                throw new InvalidOperationException("The replay did not retain the frames and editable drawing.");
+                throw new InvalidOperationException("The replay did not retain its timeline and last editable drawing.");
+
+            var markerColours = Enumerable.Range(0, replay.Index.FrameTimesMs.Length)
+                .Select(i => ReadMarkerColours(replay.ReadFrame(i))).ToArray();
+            int red = Array.FindIndex(markerColours, marker => marker.Red);
+            int blue = Array.FindIndex(markerColours, marker => marker.Blue);
+            if (red < 1 || blue <= red)
+                throw new InvalidOperationException("The captured video did not contain the whiteboard followed by the PDF.");
             if (saved.Video is null || !replay.HasVideo || saved.VideoInfo is not { } properties)
                 throw new InvalidOperationException(saved.VideoError ?? "The Windows MP4 encoder did not create an export.");
-            if (properties.Width != 1280 || properties.Height != 720 || properties.DurationMs < 500)
+            if (properties.Width != 1280 || properties.Height != 720 || properties.DurationMs < 1000)
                 throw new InvalidOperationException("The video is missing its 720p format or playback duration.");
             var after = Process.GetCurrentProcess().TotalProcessorTime;
             File.WriteAllText(Path.Combine(output, "recording-performance.json"), JsonSerializer.Serialize(new
             {
                 frames = replay.Index.FrameTimesMs.Length, durationMs = replay.Index.DurationMs,
-                width = properties.Width, height = properties.Height,
+                whiteboardFrame = red, pdfFrame = blue, width = properties.Width, height = properties.Height,
                 elapsedMs = started.ElapsedMilliseconds, cpuMs = (after - before).TotalMilliseconds
             }));
         }
-        finally { await recording.CancelAsync(); }
+        finally
+        {
+            if (window.IsLessonRecording) await window.SaveLessonRecordingAsync();
+        }
+    }
+
+    private static DrawingElement LessonMarker(Board board, InkColor colour) => new()
+    {
+        Kind = "rectangle", Fill = true, Width = 25, Color = colour,
+        Points = [new(board.Width * .3, board.Height * .25), new(board.Width * .7, board.Height * .55)]
+    };
+
+    private static (bool Red, bool Blue) ReadMarkerColours(byte[] jpeg)
+    {
+        using var stream = new MemoryStream(jpeg);
+        var image = new BitmapImage();
+        image.BeginInit();
+        image.StreamSource = stream;
+        image.CacheOption = BitmapCacheOption.OnLoad;
+        image.DecodePixelWidth = 320;
+        image.EndInit();
+        var rgb = new FormatConvertedBitmap(image, PixelFormats.Bgr24, null, 0);
+        int stride = rgb.PixelWidth * 3;
+        var pixels = new byte[stride * rgb.PixelHeight];
+        rgb.CopyPixels(pixels, stride, 0);
+        int red = 0, blue = 0;
+        for (int i = 0; i < pixels.Length; i += 3)
+        {
+            int b = pixels[i], g = pixels[i + 1], r = pixels[i + 2];
+            if (r - g > 50 && r - b > 50) red++;
+            if (b - g > 35 && b - r > 50) blue++;
+        }
+        return (red > 45, blue > 45);
     }
 
     internal static async Task AudioMuxAsync(string output)

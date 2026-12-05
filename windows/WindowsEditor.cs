@@ -58,7 +58,6 @@ public sealed partial class MainWindow
         leaveFocus.Margin = new Thickness(12);
         leaveFocus.Visibility = Visibility.Collapsed;
         canvasHost.Children.Add(leaveFocus);
-        canvasHost.Children.Add(BuildRecordingBadge());
 
         inspector.Width = 312;
         inspector.CornerRadius = new CornerRadius(0);
@@ -112,7 +111,6 @@ public sealed partial class MainWindow
         local.Children.Add(dot);
         local.Children.Add(VelinChrome.Text("Local only", 10, muted: true));
         actions.Children.Add(local);
-        actions.Children.Add(VelinChrome.Menu(null, "Record", "Recording", BuildRecordingMenu, arrow: false));
         actions.Children.Add(VelinChrome.Button(Icon("expand"), "Focus view", () => SetFocusMode(true)));
         var appearance = VelinChrome.Menu("sun", null, "Appearance", BuildAppearanceMenu, arrow: false);
         var more = VelinChrome.Menu("more", null, "More drawing actions", BuildEditorMenu);

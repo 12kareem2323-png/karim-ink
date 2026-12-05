@@ -154,8 +154,9 @@ public static class WindowsTheme
         resources["ChromeRimBrush"] = ChromeColor("#383A41", "#DEDFE3");
         resources["HoverRimBrush"] = SystemParameters.HighContrast ? SystemColors.HighlightBrush : Solid(Dark ? "#777FA9" : "#9CA9E3");
         resources["DockRimBrush"] = SystemParameters.HighContrast ? SystemColors.WindowTextBrush : Solid(Dark ? "#62B7B9C4" : "#79A7A8AD");
+        // Keep the two rows readable over light paper and dark desks.
         resources["DockTintBrush"] = GlassEffectsEnabled
-            ? Gradient(Dark ? ["#523F414A", "#9B292B31", "#BE282A30"] : ["#D7E6E6E8", "#C3E7E7EA", "#DAE1E1E4"])
+            ? Gradient(Dark ? ["#CC2E2F34", "#D128292D", "#CD25262A"] : ["#E5E6E6E8", "#DCE8E8EA", "#E9DEDFE2"])
             : ChromeColor("#27282E", "#E8E8EA");
         resources["WindowGradient"] = _fallback;
         resources["NativeWindowTint"] = _nativeTint;
@@ -207,13 +208,14 @@ public static class WindowsTheme
         state.FrameResult = null;
         bool useNative = false;
         state.Status = _policy.Reason;
-        int dark = Dark ? 1 : 0, rounded = 2;
+        bool fullScreen = window is MainWindow { IsFullScreen: true };
+        int dark = Dark ? 1 : 0, rounded = fullScreen ? 1 : 2;
         try
         {
             _ = DwmSetWindowAttribute(handle, DarkModeAttribute, ref dark, sizeof(int));
             if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
                 _ = DwmSetWindowAttribute(handle, CornerAttribute, ref rounded, sizeof(int));
-            if (_policy.BackdropType != 1 && !window.AllowsTransparency && DwmIsCompositionEnabled(out bool composed) >= 0 && composed)
+            if (!fullScreen && _policy.BackdropType != 1 && !window.AllowsTransparency && DwmIsCompositionEnabled(out bool composed) >= 0 && composed)
             {
                 int backdrop = _policy.BackdropType;
                 state.BackdropResult = DwmSetWindowAttribute(handle, BackdropAttribute, ref backdrop, sizeof(int));
@@ -224,7 +226,8 @@ public static class WindowsTheme
             }
             if (!useNative)
             {
-                if (_policy.BackdropType != 1 && state.BackdropResult == null)
+                if (fullScreen) state.Status = "Solid background in full screen";
+                else if (_policy.BackdropType != 1 && state.BackdropResult == null)
                     state.Status = "Solid fallback: native composition is unavailable for this window";
                 int none = 1;
                 if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22621)) _ = DwmSetWindowAttribute(handle, BackdropAttribute, ref none, sizeof(int));
