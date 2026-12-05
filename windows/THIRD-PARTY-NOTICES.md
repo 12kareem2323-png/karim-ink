@@ -18,3 +18,10 @@ The package has not been signed with a commercial publisher certificate. Native 
 - [PDFium 160.0.8193](https://github.com/bblanchon/pdfium-binaries/releases/tag/chromium%2F8193), BSD 3-Clause and included third-party licences in `Resources/Licenses/PDFium`.
 - [PDFsharp 6.2.4](https://github.com/empira/PDFsharp/tree/v6.2.4), MIT, copyright empira Software GmbH. The packaged licence is `Resources/Licenses/PDFsharp-6.2.4-MIT.txt`.
 - [PdfPig 0.1.16](https://github.com/UglyToad/PdfPig/tree/a7bb35662bbbf405efddad50aedc9bcdcf515afc), Apache-2.0. The packaged licence and attribution files are `Resources/Licenses/PdfPig-0.1.16-Apache-2.0.txt` and `Resources/Licenses/PdfPig-0.1.16-NOTICES.txt`.
+
+## Built-in offline text assistant
+
+- Qwen2.5-0.5B-Instruct-GGUF Q4_0 by Qwen, Apache-2.0. [Pinned model and licence](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/tree/9217f5db79a29953eb74d5343926648285ec7e67)
+- llama.cpp b11669 by its contributors, MIT. The Windows CPU runtime also includes LLVM OpenMP under Apache-2.0 with LLVM exceptions. [Pinned runtime](https://github.com/ggml-org/llama.cpp/releases/tag/b11669)
+
+The app archive contains the full licence texts under `Resources/BundledAI/licenses/`.

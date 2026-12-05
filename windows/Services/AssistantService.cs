@@ -13,7 +13,7 @@ public sealed class AssistantService
     private readonly HttpClient localClient;
     private readonly Func<string?> readOpenAIKey;
     public AssistantService(HttpClient? client = null, Func<string?>? readOpenAIKey = null) { this.client = client ?? ServiceHttp.NetworkClient; this.localClient = client ?? ServiceHttp.LoopbackClient; this.readOpenAIKey = readOpenAIKey ?? (() => CredentialStore.Read("openai-api-key")); }
-    /// <summary>Only called by an explicit Send action. Auto chooses the configured local model first; it never falls back to cloud after a local error.</summary>
+    /// <summary>Only called by an explicit Send action. A request remains on the chosen route.</summary>
     public async Task<AssistantReply> SendAsync(AISettingsConfig settings, string prompt, byte[]? png, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(prompt) || prompt.Length > 40000) throw new ArgumentException("Write a prompt of at most 40,000 characters.");
@@ -24,12 +24,24 @@ public sealed class AssistantService
         var ct = timeout.Token;
         try
         {
-            return settings.EffectiveBackend == AIBackend.Local ? await SendLocalAsync(settings, prompt, png, ct) : await SendOpenAIAsync(settings, prompt, png, ct);
+            return settings.EffectiveBackend switch
+            {
+                AIBackend.Bundled => await SendBundledAsync(settings, prompt, png, ct),
+                AIBackend.Local => await SendLocalAsync(settings, prompt, png, ct),
+                AIBackend.OpenAI => await SendOpenAIAsync(settings, prompt, png, ct),
+                _ => throw new InvalidOperationException("Choose a supported AI route in settings.")
+            };
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { throw new TimeoutException("The assistant timed out. Your drawing is unchanged; try a shorter prompt."); }
         catch (JsonException ex) { throw new InvalidDataException("The assistant returned unreadable JSON. Try a shorter prompt or check the selected model.", ex); }
         catch (HttpRequestException) { throw new IOException(settings.EffectiveBackend == AIBackend.Local ? "Ollama could not be reached on 127.0.0.1:11434. Start Ollama and choose an installed model. No cloud fallback was sent." : "OpenAI could not be reached. Check your connection and try Send again."); }
     }
+    private static async Task<AssistantReply> SendBundledAsync(AISettingsConfig settings, string prompt, byte[]? png, CancellationToken token)
+    {
+        if (png != null) throw new InvalidOperationException("The bundled offline assistant accepts text only.");
+        return new(await BundledAssistant.GenerateAsync(prompt, token), settings.RouteDescription);
+    }
+
     private async Task<AssistantReply> SendLocalAsync(AISettingsConfig settings, string prompt, byte[]? png, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(settings.LocalModel)) throw new InvalidOperationException("Choose a locally installed Ollama model in AI settings.");

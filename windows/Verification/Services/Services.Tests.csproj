@@ -5,6 +5,7 @@
     <Compile Include="../../Services/ObsRecording.cs;../../Services/PowerPointPdf.cs" Link="%(Filename)%(Extension)" />
     <Compile Include="../../Services/LocalPng.cs" Link="LocalPng.cs" />
     <Compile Include="../../Services/AssistantService.cs" Link="AssistantService.cs" />
+    <Compile Include="../../Services/BundledAssistant.cs" Link="BundledAssistant.cs" />
     <Compile Include="../../Services/CraftClient.cs" Link="CraftClient.cs" />
     <Compile Include="../../Services/CraftExchange.cs" Link="CraftExchange.cs" />
     <Compile Include="../../Services/NotionHTMLExport.cs" Link="NotionHTMLExport.cs" />
