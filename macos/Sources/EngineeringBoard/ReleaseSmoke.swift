@@ -85,21 +85,21 @@ enum ReleaseSmoke {
             board.background = .dots
             board.elements = [
                 DrawingElement(kind: .text, points: [.init(x: 72, y: 110)], color: .graphite, text: "hello, ideas.", fontSize: 54),
-                DrawingElement(kind: .text, points: [.init(x: 75, y: 188)], color: .teal, text: "A personal sketch space. Made by Karim Eldamaty.", fontSize: 21),
-                DrawingElement(kind: .rectangle, points: [.init(x: 74, y: 290), .init(x: 290, y: 390)], color: .teal, width: 2),
+                DrawingElement(kind: .text, points: [.init(x: 75, y: 188)], color: .blue, text: "A personal sketch space. Made by Karim Eldamaty.", fontSize: 21),
+                DrawingElement(kind: .rectangle, points: [.init(x: 74, y: 290), .init(x: 290, y: 390)], color: .blue, width: 2),
                 DrawingElement(kind: .text, points: [.init(x: 108, y: 325)], text: "Sketch an idea", fontSize: 22),
-                DrawingElement(kind: .arrow, points: [.init(x: 308, y: 340), .init(x: 407, y: 340)], color: .teal, width: 2),
+                DrawingElement(kind: .arrow, points: [.init(x: 308, y: 340), .init(x: 407, y: 340)], color: .blue, width: 2),
                 DrawingElement(kind: .rectangle, points: [.init(x: 424, y: 290), .init(x: 640, y: 390)], color: .violet, width: 2),
                 DrawingElement(kind: .text, points: [.init(x: 456, y: 325)], text: "Make it clearer", fontSize: 22),
                 DrawingElement(kind: .text, points: [.init(x: 76, y: 482)], color: .graphite, text: "Small strokes. Big possibilities.", fontSize: 28),
-                DrawingElement(kind: .dimension, points: [.init(x: 75, y: 624), .init(x: 575, y: 624)], color: .teal, width: 1.5)
+                DrawingElement(kind: .dimension, points: [.init(x: 75, y: 624), .init(x: 575, y: 624)], color: .blue, width: 1.5)
             ]
             let wave = (0...140).map { i -> InkPoint in
                 let t = Double(i) / 140
                 return InkPoint(x: 75 + 590 * t, y: 560 + sin(t * .pi * 4) * 30,
                     pressure: 0.25 + 0.6 * t)
             }
-            board.elements.append(DrawingElement(kind: .stroke, points: wave, color: .teal, width: 5, pen: .fountain))
+            board.elements.append(DrawingElement(kind: .stroke, points: wave, color: .blue, width: 5, pen: .fountain))
             let session = DrawingSession(board: board, storesPreferences: false)
             session.zoom = 1
             session.selectedIDs = []
@@ -187,8 +187,8 @@ enum ReleaseSmoke {
             let requiredResources = ["AppIcon.icns", "MathSymbols/deTeX.mlmodel", "MathSymbols/symbols.json",
                 "MathSymbols/PROVENANCE.md", "THIRD_PARTY_NOTICES.md"]
             let resources = requiredResources.map { (path: $0, present: FileManager.default.fileExists(atPath: resourceRoot.appendingPathComponent($0).path)) }
-            guard resources.allSatisfy(\.present), ReleaseSupport.version == "0.3.1",
-                  ReleaseSupport.build == "2", Bundle.main.bundleIdentifier == "com.karimeldamaty.velin-offline-preview",
+            guard resources.allSatisfy(\.present), ReleaseSupport.version == "0.3.2",
+                  ReleaseSupport.build == "3", Bundle.main.bundleIdentifier == "com.karimeldamaty.velin-offline-preview",
                   store.boards.isEmpty else { throw SmokeError.invalid("Version, branding, resources or isolated storage check failed.") }
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]

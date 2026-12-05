@@ -50,21 +50,21 @@ struct Sketch3DPanel: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                Image(systemName: "cube.transparent").font(.title2).foregroundStyle(.teal)
+                Image(systemName: "cube.transparent").font(.title2).foregroundStyle(ChromePalette.accent)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("3D Sketchbook").font(.headline)
                     Text("Choose a side, sketch on the grid, then look around in 3D").font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Text("0.2 TEST").font(.caption.weight(.semibold)).padding(.horizontal, 8).padding(.vertical, 4).background(.quaternary, in: Capsule())
+                Text(ReleaseSupport.version + " PREVIEW").font(.caption.weight(.semibold)).padding(.horizontal, 8).padding(.vertical, 4).background(.quaternary, in: Capsule())
                 Button("Done") { state.finishStroke(); dismiss() }.keyboardShortcut(.cancelAction)
             }.padding(16)
             Divider()
             HStack(spacing: 12) {
                 Button { sketchView() } label: { Label("Sketch", systemImage: "pencil.tip") }
-                    .buttonStyle(.bordered).tint(state.mode == .draw ? .teal : .secondary).help("Look straight at the paper and draw")
+                    .buttonStyle(.bordered).tint(state.mode == .draw ? ChromePalette.accent : .secondary).help("Look straight at the paper and draw")
                 Button { threeDView() } label: { Label("Look around", systemImage: "cube.transparent") }
-                    .buttonStyle(.bordered).tint(state.mode == .orbit ? .teal : .secondary).help("Drag to rotate your sketch")
+                    .buttonStyle(.bordered).tint(state.mode == .orbit ? ChromePalette.accent : .secondary).help("Drag to rotate your sketch")
                 Divider().frame(height: 24)
                 Picker("Draw on", selection: Binding(get: { state.document.plane }, set: {
                     state.setPlane($0); if state.mode == .draw { state.facePlane() }

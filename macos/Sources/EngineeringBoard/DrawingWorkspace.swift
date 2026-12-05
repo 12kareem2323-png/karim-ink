@@ -32,7 +32,7 @@ struct DrawingWorkspace: View {
                         if handwriting.hasPreview {
                             Button { showWritingReview = true } label: {
                                 HStack(spacing: 8) {
-                                    Image(systemName: "text.badge.checkmark").foregroundStyle(.teal)
+                                    Image(systemName: "text.badge.checkmark").foregroundStyle(ChromePalette.accent)
                                     Text(handwriting.suggestions.isEmpty ? "Review handwriting" : "Review handwriting · \(handwriting.suggestions.count) spelling suggestions")
                                         .font(.system(size: 11, weight: .medium))
                                 }.padding(.horizontal, 13).padding(.vertical, 10).glassPanel(radius: 12)
@@ -214,7 +214,7 @@ struct DrawingWorkspace: View {
         } label: { Label("Export", systemImage: "square.and.arrow.up").font(.system(size: 11, weight: .medium)) }
             .menuStyle(.borderlessButton).fixedSize()
             .padding(.horizontal, 10).frame(height: 30)
-            .background(Color.teal.opacity(0.10), in: RoundedRectangle(cornerRadius: 9))
+            .background(ChromePalette.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 9))
             .help("Export an image, PDF or editable drawing")
     }
 
@@ -256,8 +256,8 @@ struct DrawingWorkspace: View {
             } label: {
                 Image(systemName: shapes.contains(session.tool) ? session.tool.symbol : "line.diagonal")
                     .font(.system(size: 16)).frame(width: 30, height: 34)
-                    .foregroundStyle(shapes.contains(session.tool) ? .teal : .primary)
-                    .background(shapes.contains(session.tool) ? Color.teal.opacity(0.10) : .clear, in: RoundedRectangle(cornerRadius: 10))
+                    .foregroundStyle(shapes.contains(session.tool) ? ChromePalette.accent : .primary)
+                    .background(shapes.contains(session.tool) ? ChromePalette.accent.opacity(0.10) : .clear, in: RoundedRectangle(cornerRadius: 10))
             }.menuStyle(.borderlessButton).frame(width: 36)
                 .help("Lines, shapes and dimensions").accessibilityLabel("Lines, shapes and dimensions")
             toolButton(.text)
@@ -359,7 +359,7 @@ struct DrawingWorkspace: View {
                 } label: { Label("Page \(session.currentPDFPage + 1) of \(paper.pageRects.count)", systemImage: "doc.on.doc") }
                 .fixedSize().help("Jump to a PDF page")
             }
-            if session.tabletDetected { Text("Pressure \(Int(session.livePressure * 100))%").foregroundStyle(.teal).monospacedDigit() }
+            if session.tabletDetected { Text("Pressure \(Int(session.livePressure * 100))%").foregroundStyle(ChromePalette.accent).monospacedDigit() }
             Menu {
                 ForEach(TabletWorkspaceMode.allCases) { mode in Button(mode.rawValue) { session.tabletWorkspaceMode = mode } }
             } label: { Text(session.tabletWorkspaceMode.rawValue) }.menuStyle(.borderlessButton).frame(width: 70)

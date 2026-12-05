@@ -4,8 +4,8 @@ import AppKit
 /// Publisher links come from the signed bundle. Private files and credentials are never attached.
 enum ReleaseSupport {
     static var appName: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Velin Offline Preview" }
-    static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.3.1" }
-    static var build: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "2" }
+    static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.3.2" }
+    static var build: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "3" }
     static var repository: URL? { validatedURL("KarimRepositoryURL", hosts: ["github.com"]) }
     static var website: URL? { validatedURL("KarimWebsiteURL", hosts: nil) }
     static func validatedURL(_ key: String, hosts: [String]?) -> URL? {

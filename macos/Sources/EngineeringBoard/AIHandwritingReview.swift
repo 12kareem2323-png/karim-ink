@@ -317,12 +317,12 @@ struct AIHandwritingReview: View {
                 Spacer()
                 if let onApply {
                     Button("Use reviewed text") { onApply(review.reviewed); dismiss() }
-                        .buttonStyle(.borderedProminent).tint(.teal)
+                        .buttonStyle(.borderedProminent).tint(ChromePalette.accent)
                         .disabled(!hasText || review.busy || session.recognitionBusy)
                 } else {
                     Button("Replace selected content") { apply(replace: true) }
                         .disabled(!canReplace || !hasText || review.busy || session.recognitionBusy)
-                    Button("Insert a copy") { apply(replace: false) }.buttonStyle(.borderedProminent).tint(.teal)
+                    Button("Insert a copy") { apply(replace: false) }.buttonStyle(.borderedProminent).tint(ChromePalette.accent)
                         .disabled(!hasText || review.busy || session.recognitionBusy)
                 }
             }

@@ -84,13 +84,13 @@ struct TabletSettingsPanel: View {
                     Spacer(); Button("Clear") { probe.board.elements.removeAll(); probe.changed() }
                 }
                 BoardCanvas(session: probe).frame(height: 270).clipShape(RoundedRectangle(cornerRadius: 14))
-                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(.teal.opacity(0.25)))
+                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(ChromePalette.accent.opacity(0.25)))
                 HStack {
                     metric("Driver", "\(Int(probe.tabletRawPressure * 100))%")
                     metric("Mapped", "\(Int(probe.livePressure * 100))%")
                     metric("Hover", probe.tabletInProximity ? "In range" : "Out of range")
                 }
-                ProgressView(value: probe.livePressure).tint(.teal)
+                ProgressView(value: probe.livePressure).tint(ChromePalette.accent)
                 Text("Testing: \(probe.tabletPenRole(deviceID: probe.activeTabletDeviceID).rawValue)").font(.caption2).foregroundStyle(.secondary)
                 Text(String(format: "Tilt X %+.3f   Y %+.3f", probe.tabletTilt.x, probe.tabletTilt.y))
                     .font(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary)
@@ -110,7 +110,7 @@ struct TabletSettingsPanel: View {
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
                 ForEach(TabletShortcutAction.allCases, id: \.rawValue) { action in
                     HStack { Text(action.label); Spacer(); Text(action.shortcutLabel).monospaced() }
-                        .font(.caption).padding(9).background(.teal.opacity(0.05), in: RoundedRectangle(cornerRadius: 8))
+                        .font(.caption).padding(9).background(ChromePalette.accent.opacity(0.05), in: RoundedRectangle(cornerRadius: 8))
                 }
             }
             Button("Open Xencelabs Settings") { NSWorkspace.shared.open(URL(fileURLWithPath: "/Applications/Xencelabs/Xencelabs.app")) }
@@ -124,7 +124,7 @@ struct TabletSettingsPanel: View {
                 Spacer()
                 Picker("Mode", selection: $session.tabletWorkspaceMode) { ForEach(TabletWorkspaceMode.allCases) { Text($0.rawValue).tag($0) } }.frame(width: 220)
             }
-            Text(quickKeys.status).font(.caption).foregroundStyle(quickKeys.connected ? Color.teal : Color.secondary)
+            Text(quickKeys.status).font(.caption).foregroundStyle(quickKeys.connected ? ChromePalette.accent : Color.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if quickKeys.connected { Text("Dial: \(quickKeys.dialMode)").font(.caption) }
             Text("Direct control stays off until you connect it. It doesn't stop or modify your driver. Disconnect releases the device; it cannot restore the previous OLED labels. Direct hardware operation hasn't been verified on your remote.")
@@ -180,8 +180,8 @@ private struct PenResponseGraph: View {
                 let point = CGPoint(x: raw * size.width, y: (1 - response.map(raw)) * size.height)
                 if index == 0 { curve.move(to: point) } else { curve.addLine(to: point) }
             }
-            context.stroke(curve, with: .color(.teal), style: StrokeStyle(lineWidth: 2, lineCap: .round))
-        }.padding(8).background(.teal.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
+            context.stroke(curve, with: .color(ChromePalette.accent), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+        }.padding(8).background(ChromePalette.accent.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
     }
 }
 

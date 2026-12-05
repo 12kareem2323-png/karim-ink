@@ -61,9 +61,9 @@ struct ServicesPanel: View {
                         Text(name).font(.system(size: 9, weight: .medium)).lineLimit(1)
                     }
                     .frame(maxWidth: .infinity).padding(.vertical, 8)
-                    .foregroundStyle(mode == name ? Color.teal : Color.primary)
-                    .background(mode == name ? Color.teal.opacity(0.10) : Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 10))
-                    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(mode == name ? Color.teal.opacity(0.35) : Color.primary.opacity(0.06), lineWidth: 0.5))
+                    .foregroundStyle(mode == name ? ChromePalette.accent : Color.primary)
+                    .background(mode == name ? ChromePalette.accent.opacity(0.10) : Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 10))
+                    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(mode == name ? ChromePalette.accent.opacity(0.35) : Color.primary.opacity(0.06), lineWidth: 0.5))
                     .contentShape(RoundedRectangle(cornerRadius: 10))
                 }.buttonStyle(.plain)
                     .help(name == "Whiteboard" ? "Open Microsoft Whiteboard beside your native drawing" : name + " workspace")
@@ -110,7 +110,7 @@ struct ServicesPanel: View {
                 Button("Open in your browser") { NSWorkspace.shared.open(loadedURL) }.font(.caption)
             } else {
                 VStack(spacing: 10) {
-                    Image(systemName: "globe").font(.system(size: 29, weight: .light)).foregroundStyle(.teal)
+                    Image(systemName: "globe").font(.system(size: 29, weight: .light)).foregroundStyle(ChromePalette.accent)
                     Text(mode).font(.system(size: 14, weight: .semibold))
                     Text("Open your page here. An organisation account may need your usual browser for sign-in.")
                         .font(.system(size: 11)).foregroundStyle(.secondary).multilineTextAlignment(.center)

@@ -13,8 +13,8 @@ struct BrushControls: View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 9) {
-                    Image(systemName: session.pen.symbol).font(.system(size: 17, weight: .medium)).foregroundStyle(.teal)
-                        .frame(width: 34, height: 34).background(Color.teal.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+                    Image(systemName: session.pen.symbol).font(.system(size: 17, weight: .medium)).foregroundStyle(ChromePalette.accent)
+                        .frame(width: 34, height: 34).background(ChromePalette.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
                     VStack(alignment: .leading, spacing: 3) {
                         Text(session.pen.name).font(.system(size: 13, weight: .semibold))
                         Text(session.pen.detail).font(.system(size: 10)).foregroundStyle(.secondary)

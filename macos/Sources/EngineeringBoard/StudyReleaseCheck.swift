@@ -18,10 +18,10 @@ enum StudyReleaseCheck {
             if i == 0 {
                 fixture.elements += [
                     DrawingElement(kind: .line, points: [.init(x: 48,y: 247),.init(x: 356,y: 247)], color: .graphite, width: 5),
-                    DrawingElement(kind: .arrow, points: [.init(x: 202,y: 148),.init(x: 202,y: 239)], color: .teal, width: 3),
+                    DrawingElement(kind: .arrow, points: [.init(x: 202,y: 148),.init(x: 202,y: 239)], color: .blue, width: 3),
                     DrawingElement(kind: .triangle, points: [.init(x: 58,y: 250),.init(x: 45,y: 270),.init(x: 71,y: 270)], color: .graphite, width: 2),
                     DrawingElement(kind: .triangle, points: [.init(x: 346,y: 250),.init(x: 333,y: 270),.init(x: 359,y: 270)], color: .graphite, width: 2),
-                    DrawingElement(kind: .text, points: [.init(x: 219,y: 170)], color: .teal, text: "120 N", fontSize: 16),
+                    DrawingElement(kind: .text, points: [.init(x: 219,y: 170)], color: .blue, text: "120 N", fontSize: 16),
                     DrawingElement(kind: .text, points: [.init(x: 46,y: 310)], text: "Find the support reactions.", fontSize: 15)
                 ]
             }

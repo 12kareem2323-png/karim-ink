@@ -13,9 +13,9 @@ enum LibraryAccessCheck {
         var created = false
         defer { if created { try? FileManager.default.removeItem(at: probe) } }
         // Exclusive creation cannot overwrite an existing file, even if its name collides.
-        try Data("SketchGlide library access check".utf8).write(to: probe, options: [.withoutOverwriting])
+        try Data("Velin library access check".utf8).write(to: probe, options: [.withoutOverwriting])
         created = true
-        guard try Data(contentsOf: probe) == Data("SketchGlide library access check".utf8) else {
+        guard try Data(contentsOf: probe) == Data("Velin library access check".utf8) else {
             throw Failure.readBack
         }
         try FileManager.default.removeItem(at: probe)
@@ -59,11 +59,11 @@ private struct AppearanceSettings: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 HStack(spacing: 14) {
-                    Image(systemName: "pencil.and.ruler.fill").font(.system(size: 28, weight: .light)).foregroundStyle(.teal)
-                        .frame(width: 56, height: 56).background(Color.teal.opacity(0.10), in: RoundedRectangle(cornerRadius: 16))
+                    Image(systemName: "pencil.and.ruler.fill").font(.system(size: 28, weight: .light)).foregroundStyle(ChromePalette.accent)
+                        .frame(width: 56, height: 56).background(ChromePalette.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 16))
                     VStack(alignment: .leading, spacing: 5) {
                         Text("Make this desk yours").font(.system(size: 24, weight: .semibold, design: .rounded))
-                        Text("SketchGlide · 0.2 Test").font(.system(size: 12)).foregroundStyle(.secondary)
+                        Text("Velin · 0.3.2 Offline Preview").font(.system(size: 12)).foregroundStyle(.secondary)
                     }
                 }
                 VStack(alignment: .leading, spacing: 13) {
@@ -84,7 +84,7 @@ private struct AppearanceSettings: View {
                         .font(.callout).foregroundStyle(.secondary)
                 }.padding(19).frame(maxWidth: .infinity, alignment: .leading).librarySurface(radius: 14)
                 HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: "accessibility").foregroundStyle(.teal)
+                    Image(systemName: "accessibility").foregroundStyle(ChromePalette.accent)
                     Text("Native controls follow your Mac's Reduce Transparency and Reduce Motion settings.").font(.caption).foregroundStyle(.secondary)
                 }
             }.padding(25)
@@ -96,13 +96,13 @@ private struct AppearanceSettings: View {
                 RoundedRectangle(cornerRadius: 8).fill(mode == .dark ? Color(red: 0.12, green: 0.15, blue: 0.19) : Color(red: 0.96, green: 0.96, blue: 0.95))
                 HStack(spacing: 0) {
                     VStack(alignment: .leading, spacing: 6) {
-                        RoundedRectangle(cornerRadius: 2).fill(.teal.opacity(0.8)).frame(width: 20, height: 4)
+                        RoundedRectangle(cornerRadius: 2).fill(ChromePalette.accent.opacity(0.8)).frame(width: 20, height: 4)
                         ForEach(0..<3) { _ in RoundedRectangle(cornerRadius: 2).fill(mode == .dark ? .white.opacity(0.18) : .black.opacity(0.10)).frame(width: 26, height: 3) }
                         Spacer()
                     }.padding(8).frame(width: 43).background(mode == .dark ? Color.white.opacity(0.06) : Color.black.opacity(0.025))
                     VStack(spacing: 8) {
-                        HStack(spacing: 5) { ForEach(0..<3) { _ in RoundedRectangle(cornerRadius: 3).fill(Color.teal.opacity(0.13)).frame(height: 15) } }
-                        RoundedRectangle(cornerRadius: 3).strokeBorder(Color.teal.opacity(0.35), lineWidth: 1).overlay(Image(systemName: "pencil.tip").font(.system(size: 16)).foregroundStyle(.teal))
+                        HStack(spacing: 5) { ForEach(0..<3) { _ in RoundedRectangle(cornerRadius: 3).fill(ChromePalette.accent.opacity(0.13)).frame(height: 15) } }
+                        RoundedRectangle(cornerRadius: 3).strokeBorder(ChromePalette.accent.opacity(0.35), lineWidth: 1).overlay(Image(systemName: "pencil.tip").font(.system(size: 16)).foregroundStyle(ChromePalette.accent))
                     }.padding(9)
                 }.clipShape(RoundedRectangle(cornerRadius: 8))
                 if mode == .system {
@@ -113,11 +113,11 @@ private struct AppearanceSettings: View {
                 Image(systemName: mode.symbol).font(.system(size: 11))
                 Text(mode.title).font(.system(size: 12, weight: .medium))
                 Spacer(minLength: 2)
-                Image(systemName: appearance.mode == mode ? "checkmark.circle.fill" : "circle").foregroundStyle(appearance.mode == mode ? Color.teal : Color.secondary.opacity(0.3))
+                Image(systemName: appearance.mode == mode ? "checkmark.circle.fill" : "circle").foregroundStyle(appearance.mode == mode ? ChromePalette.accent : Color.secondary.opacity(0.3))
             }
         }.padding(12).frame(maxWidth: .infinity)
             .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(appearance.mode == mode ? Color.teal.opacity(0.65) : Color.primary.opacity(0.07), lineWidth: appearance.mode == mode ? 1.5 : 0.5))
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(appearance.mode == mode ? ChromePalette.accent.opacity(0.65) : Color.primary.opacity(0.07), lineWidth: appearance.mode == mode ? 1.5 : 0.5))
     }
 }
 
@@ -190,7 +190,7 @@ struct AccessSettingsView: View {
                 actionError = "Open Xencelabs Settings from Applications to check your driver."
             }
         } else {
-            actionError = "Xencelabs Settings was not found in Applications. Install the official driver, then open its settings and select SketchGlide as an application profile."
+            actionError = "Xencelabs Settings was not found in Applications. Install the official driver, then open its settings and select Velin as an application profile."
         }
     }
 

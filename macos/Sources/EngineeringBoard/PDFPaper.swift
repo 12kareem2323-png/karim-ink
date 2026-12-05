@@ -117,8 +117,8 @@ final class PDFPaper: Codable, Equatable {
             context.saveGState()
             let row = sheet(index)
             context.clip(to: row)
-            context.setFillColor(CGColor(srgbRed: 0.96, green: 0.98, blue: 0.98, alpha: 1)); context.fill(row)
-            context.setStrokeColor(CGColor(srgbRed: 0.77, green: 0.83, blue: 0.84, alpha: 1)); context.setLineWidth(0.5)
+            context.setFillColor(CGColor(srgbRed: 0.965, green: 0.975, blue: 0.995, alpha: 1)); context.fill(row)
+            context.setStrokeColor(CGColor(srgbRed: 0.77, green: 0.82, blue: 0.90, alpha: 1)); context.setLineWidth(0.5)
             let first = rect.minY + max(1, ceil((visible.minY - rect.minY) / 24)) * 24
             for y in stride(from: first, to: min(visible.maxY, rect.maxY), by: 24) {
                 for span in [12...max(12, rect.minX - 12), (rect.maxX + 12)...max(rect.maxX + 12, width - 12)] {

@@ -75,13 +75,20 @@ struct ThemeToggle: View {
 
 /// Semantic chrome colors are shared by the library and drawing workspace.
 enum ChromePalette {
+    /// The blue is darker on light glass so small labels keep their contrast.
+    static let accent = Color(nsColor: NSColor(name: nil) { appearance in
+        if appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua {
+            return NSColor(srgbRed: 0.57, green: 0.72, blue: 1, alpha: 1)
+        }
+        return NSColor(srgbRed: 0.12, green: 0.31, blue: 0.75, alpha: 1)
+    })
     static let surface = Color(nsColor: .windowBackgroundColor)
     static let control = Color(nsColor: .controlBackgroundColor)
     static let border = Color.primary.opacity(0.10)
     static func backdrop(_ scheme: ColorScheme) -> LinearGradient {
         let colors: [Color] = scheme == .dark
-            ? [Color(red: 0.10, green: 0.13, blue: 0.17), Color(red: 0.12, green: 0.17, blue: 0.19)]
-            : [Color(red: 0.96, green: 0.98, blue: 1), Color(red: 0.91, green: 0.96, blue: 0.95)]
+            ? [Color(red: 0.10, green: 0.13, blue: 0.17), Color(red: 0.12, green: 0.15, blue: 0.23)]
+            : [Color(red: 0.96, green: 0.98, blue: 1), Color(red: 0.92, green: 0.95, blue: 1)]
         return LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 }

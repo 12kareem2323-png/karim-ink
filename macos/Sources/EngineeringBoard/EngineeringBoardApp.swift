@@ -317,7 +317,7 @@ struct WorkspaceView: View {
             }
         }
         .background(GlassSurface(material: .sidebar))
-        .tint(.teal)
+        .tint(ChromePalette.accent)
         .navigationTitle(workspace.session?.board.title ?? ReleaseSupport.appName)
         .toolbar {
             ToolbarItem(placement: .navigation) {
@@ -356,13 +356,12 @@ struct LibrarySidebar: View {
         let counts = Dictionary(grouping: store.boards, by: \.folder).mapValues(\.count)
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 11) {
-                Image(systemName: "pencil.and.ruler.fill").font(.system(size: 21, weight: .medium))
-                    .foregroundStyle(.teal).frame(width: 38, height: 38)
-                    .background(LinearGradient(colors: [.teal.opacity(0.17), .cyan.opacity(0.055)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 12))
-                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.white.opacity(0.35), lineWidth: 0.5))
+                Image(nsImage: NSApp.applicationIconImage)
+                    .resizable().interpolation(.high).frame(width: 40, height: 40)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(ReleaseSupport.appName).font(.system(size: 14, weight: .semibold))
-                    Text("0.2 · TEST RELEASE").font(.system(size: 8.5, weight: .semibold)).tracking(0.6).foregroundStyle(.secondary)
+                    Text(ReleaseSupport.version + " · OFFLINE PREVIEW").font(.system(size: 8.5, weight: .semibold)).tracking(0.6).foregroundStyle(.secondary)
                 }
             }.padding(.top, 24).padding(.bottom, 24)
             Button { workspace.create(store: store) } label: {
@@ -401,7 +400,7 @@ struct LibrarySidebar: View {
             VStack(alignment: .leading, spacing: 13) {
                 Divider().opacity(0.35)
                 HStack(spacing: 7) {
-                    Image(systemName: "internaldrive").foregroundStyle(.teal)
+                    Image(systemName: "internaldrive").foregroundStyle(ChromePalette.accent)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Your local drawing desk").font(.system(size: 11, weight: .medium))
                         Text("Draw and save offline").font(.system(size: 10)).foregroundStyle(.secondary)
@@ -423,13 +422,13 @@ struct LibrarySidebar: View {
                 Text("\(count)").font(.system(size: 10, weight: .medium)).monospacedDigit().foregroundStyle(.secondary)
             }.padding(.horizontal, 9).padding(.vertical, 10).contentShape(Rectangle())
         }.buttonStyle(.plain)
-            .foregroundStyle(selected ? Color.teal : Color.primary)
+            .foregroundStyle(selected ? ChromePalette.accent : Color.primary)
             .background {
                 if selected {
                     RoundedRectangle(cornerRadius: 10)
-                        .fill(LinearGradient(colors: [.teal.opacity(reduceTransparency ? 0.24 : 0.18), .cyan.opacity(reduceTransparency ? 0.13 : 0.065)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(LinearGradient(colors: [.white.opacity(colorScheme == .dark ? 0.24 : 0.70), .teal.opacity(0.12)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 0.5))
-                        .shadow(color: .teal.opacity(colorScheme == .dark ? 0.08 : 0.045), radius: 7, y: 3)
+                        .fill(LinearGradient(colors: [ChromePalette.accent.opacity(reduceTransparency ? 0.24 : 0.18), Color.blue.opacity(reduceTransparency ? 0.13 : 0.065)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(LinearGradient(colors: [.white.opacity(colorScheme == .dark ? 0.24 : 0.70), ChromePalette.accent.opacity(0.12)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 0.5))
+                        .shadow(color: ChromePalette.accent.opacity(colorScheme == .dark ? 0.08 : 0.045), radius: 7, y: 3)
                 }
             }
             .accessibilityValue(selected ? "Selected, \(count) drawings" : "\(count) drawings")
@@ -457,9 +456,9 @@ struct LibraryHome: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(ReleaseSupport.appName).font(.system(size: 32, weight: .semibold, design: .rounded)).tracking(-0.8)
                         HStack(spacing: 9) {
-                            Text("0.2 TEST").font(.system(size: 9, weight: .bold)).tracking(1)
-                                .foregroundStyle(.teal).padding(.horizontal, 8).padding(.vertical, 4)
-                                .background(Color.teal.opacity(0.12), in: Capsule())
+                            Text(ReleaseSupport.version + " PREVIEW").font(.system(size: 9, weight: .bold)).tracking(1)
+                                .foregroundStyle(ChromePalette.accent).padding(.horizontal, 8).padding(.vertical, 4)
+                                .background(ChromePalette.accent.opacity(0.12), in: Capsule())
                             Text("Made by Karim Eldamaty").font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
                         }
                         Text("Draw freely. Make your next idea clearer.").font(.system(size: 14)).foregroundStyle(.secondary).padding(.top, 2)
@@ -471,7 +470,7 @@ struct LibraryHome: View {
                 if workspace.search.isEmpty && workspace.folder == "All drawings" {
                     starterShelf
                     HStack(spacing: 13) {
-                        quickTool("DeTeXt Maths", detail: "Draw a symbol. Build a formula.", symbol: "function", tint: .teal) { workspace.launchDeTeXt(store: store) }
+                        quickTool("DeTeXt Maths", detail: "Draw a symbol. Build a formula.", symbol: "function", tint: ChromePalette.accent) { workspace.launchDeTeXt(store: store) }
                         quickTool("3D Sketchbook", detail: "Pick a side. Sketch. Look around.", symbol: "cube.transparent", tint: .indigo) { workspace.launchSketch3D(store: store) }
                     }
                 }
@@ -495,11 +494,11 @@ struct LibraryHome: View {
                         } else { Text("⌘F").font(.system(size: 10)).foregroundStyle(.tertiary) }
                     }.padding(.horizontal, 14).padding(.vertical, 12)
                         .glassPanel(radius: 14)
-                        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.teal.opacity(searchFocused ? 0.48 : 0), lineWidth: 1))
+                        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(ChromePalette.accent.opacity(searchFocused ? 0.48 : 0), lineWidth: 1))
                 }
                 if boards.isEmpty {
                     VStack(spacing: 15) {
-                        Image(systemName: workspace.search.isEmpty ? "pencil.and.outline" : "magnifyingglass").font(.system(size: 33, weight: .light)).foregroundStyle(.teal)
+                        Image(systemName: workspace.search.isEmpty ? "pencil.and.outline" : "magnifyingglass").font(.system(size: 33, weight: .light)).foregroundStyle(ChromePalette.accent)
                         Text(workspace.search.isEmpty ? "Your next drawing starts here" : "No matching drawings").font(.title3.weight(.semibold))
                         Text(workspace.search.isEmpty ? "Choose a paper above or create a new drawing." : "Try a title, folder or word from your notes.").foregroundStyle(.secondary)
                         if workspace.search.isEmpty { Button("Create a drawing") { workspace.create(store: store) }.buttonStyle(.borderedProminent) }
@@ -522,7 +521,7 @@ struct LibraryHome: View {
                     }
                 }
                 HStack(spacing: 7) {
-                    Image(systemName: "internaldrive").foregroundStyle(.teal)
+                    Image(systemName: "internaldrive").foregroundStyle(ChromePalette.accent)
                     Text("Made by Karim Eldamaty · Stored on this Mac · Your drawings stay editable").font(.system(size: 11)).foregroundStyle(.secondary)
                 }.padding(.top, 2)
             }.padding(.horizontal, 30).padding(.top, 29).padding(.bottom, 30)
@@ -536,7 +535,7 @@ struct LibraryHome: View {
                 if let recent {
                     Button { workspace.open(recent, store: store) } label: {
                         HStack(spacing: 5) { Text("Continue"); Text(recent.title).lineLimit(1); Image(systemName: "arrow.right") }.font(.system(size: 11, weight: .medium))
-                    }.buttonStyle(.plain).foregroundStyle(.teal).frame(maxWidth: 330, alignment: .trailing).help("Continue \(recent.title)")
+                    }.buttonStyle(.plain).foregroundStyle(ChromePalette.accent).frame(maxWidth: 330, alignment: .trailing).help("Continue \(recent.title)")
                 }
             }
             HStack(spacing: 12) {
@@ -584,8 +583,8 @@ private struct LibraryBackdrop: View {
             ZStack {
                 Color(nsColor: .windowBackgroundColor)
                 if !reduceTransparency {
-                    LinearGradient(colors: [Color.teal.opacity(colorScheme == .dark ? 0.055 : 0.04), .clear, Color.indigo.opacity(colorScheme == .dark ? 0.05 : 0.025)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                    RadialGradient(colors: [.cyan.opacity(colorScheme == .dark ? 0.13 : 0.14), .clear], center: UnitPoint(x: 0.12, y: 0.05), startRadius: 10, endRadius: max(220, geometry.size.width * 0.44))
+                    LinearGradient(colors: [ChromePalette.accent.opacity(colorScheme == .dark ? 0.055 : 0.04), .clear, Color.indigo.opacity(colorScheme == .dark ? 0.05 : 0.025)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                    RadialGradient(colors: [Color.blue.opacity(colorScheme == .dark ? 0.13 : 0.14), .clear], center: UnitPoint(x: 0.12, y: 0.05), startRadius: 10, endRadius: max(220, geometry.size.width * 0.44))
                     RadialGradient(colors: [.indigo.opacity(colorScheme == .dark ? 0.12 : 0.07), .clear], center: UnitPoint(x: 0.94, y: 0.27), startRadius: 0, endRadius: max(180, geometry.size.width * 0.38))
                 }
             }
@@ -598,11 +597,11 @@ private struct LibraryPaperIcon: View {
     let background: BackgroundKind
     var body: some View {
         Image(systemName: symbol).font(.system(size: 19, weight: .light))
-            .foregroundStyle(background == .blueprint ? Color.white.opacity(0.9) : Color.teal)
+            .foregroundStyle(background == .blueprint ? Color.white.opacity(0.9) : ChromePalette.accent)
             .frame(width: 28, height: 28)
             .background {
                 RoundedRectangle(cornerRadius: 7)
-                    .fill(background == .blueprint ? Color(red: 0.10, green: 0.24, blue: 0.36) : Color.teal.opacity(background == .plain ? 0.045 : 0.075))
+                    .fill(background == .blueprint ? Color(red: 0.10, green: 0.24, blue: 0.36) : ChromePalette.accent.opacity(background == .plain ? 0.045 : 0.075))
                     .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(.white.opacity(background == .blueprint ? 0.24 : 0.40), lineWidth: 0.5))
             }
     }
@@ -640,8 +639,8 @@ private struct LibraryCardButtonBody: View {
     @State private var hovering = false
     var body: some View {
         configuration.label
-            .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(.teal.opacity(configuration.isPressed ? 0.54 : (hovering ? 0.30 : 0)), lineWidth: 1))
-            .background(.teal.opacity(configuration.isPressed ? 0.07 : 0), in: RoundedRectangle(cornerRadius: 13))
+            .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(ChromePalette.accent.opacity(configuration.isPressed ? 0.54 : (hovering ? 0.30 : 0)), lineWidth: 1))
+            .background(ChromePalette.accent.opacity(configuration.isPressed ? 0.07 : 0), in: RoundedRectangle(cornerRadius: 13))
             .contentShape(RoundedRectangle(cornerRadius: 13))
             .onHover { hovering = $0 }
     }
@@ -672,7 +671,7 @@ struct DrawingCard: View {
                 }.font(.system(size: 10)).foregroundStyle(.secondary)
             }.padding(14)
         }.clipShape(RoundedRectangle(cornerRadius: 15)).librarySurface(radius: 15)
-            .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(Color.teal.opacity(hovering ? 0.38 : 0), lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(ChromePalette.accent.opacity(hovering ? 0.38 : 0), lineWidth: 1))
             .onHover { hovering = $0 }
             .onDisappear { preview = nil }
             .accessibilityElement(children: .ignore)

@@ -216,10 +216,10 @@ private struct GlassButtonFace: ViewModifier {
             .foregroundStyle(isSelected ? (dark ? Color(red: 0.37, green: 0.90, blue: 0.82) : Color(red: 0.03, green: 0.43, blue: 0.39)) : (dark ? Color(red: 0.94, green: 0.96, blue: 0.98) : Color(red: 0.14, green: 0.20, blue: 0.28)))
             .background {
                 RoundedRectangle(cornerRadius: radius)
-                    .fill(isSelected ? Color.teal.opacity(dark ? 0.25 : 0.14) : Color.primary.opacity(isEnabled && (hovering || isPressed) ? 0.08 : idleOpacity))
+                    .fill(isSelected ? ChromePalette.accent.opacity(dark ? 0.25 : 0.14) : Color.primary.opacity(isEnabled && (hovering || isPressed) ? 0.08 : idleOpacity))
                     .overlay(RoundedRectangle(cornerRadius: radius).fill(LinearGradient(colors: [.white.opacity(isSelected || hovering ? (dark ? 0.07 : 0.28) : 0), .clear], startPoint: .top, endPoint: .bottom)))
             }
-            .overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(LinearGradient(colors: [.white.opacity(isSelected || hovering ? (dark ? 0.30 : 0.85) : 0), isSelected ? Color.teal.opacity(0.18) : .clear], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 0.5).allowsHitTesting(false))
+            .overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(LinearGradient(colors: [.white.opacity(isSelected || hovering ? (dark ? 0.30 : 0.85) : 0), isSelected ? ChromePalette.accent.opacity(0.18) : .clear], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 0.5).allowsHitTesting(false))
             .opacity(isEnabled ? 1 : 0.3)
             .scaleEffect(isPressed && !reduceMotion ? 0.97 : 1)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: isPressed)

@@ -84,8 +84,8 @@ struct ToolInspector: View {
                                 .clipShape(RoundedRectangle(cornerRadius: 7))
                             Text(kind.rawValue).font(.system(size: 10, weight: .medium)).lineLimit(1)
                         }.padding(8).frame(maxWidth: .infinity)
-                            .background(session.board.background == kind ? Color.teal.opacity(0.13) : Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 11))
-                            .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(session.board.background == kind ? .teal.opacity(0.7) : Color.primary.opacity(0.08), lineWidth: 1))
+                            .background(session.board.background == kind ? ChromePalette.accent.opacity(0.13) : Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 11))
+                            .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(session.board.background == kind ? ChromePalette.accent.opacity(0.7) : Color.primary.opacity(0.08), lineWidth: 1))
                     }.buttonStyle(.plain).accessibilityLabel(kind.rawValue + " background").accessibilityValue(session.board.background == kind ? "Selected" : "")
                 }
             }

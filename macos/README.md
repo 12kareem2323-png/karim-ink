@@ -2,7 +2,7 @@
 
 A personal project made by Karim Eldamaty. A native SwiftUI/AppKit whiteboard for drawing, maths, diagrams and ideas. This is editable source for the Mac app, not a browser wrapper.
 
-## Mac 0.3.1 Offline Preview
+## Mac 0.3.2 Offline Preview
 
 Open a PDF from the library, File menu or Finder drop on the canvas. Each page sits between two ruled note columns. Use the page menu beneath the canvas to jump or fit the current page. Export PDF includes all pages and handwritten or typed side notes. PNG and JPEG export the page you are viewing. Editable PDF notebooks use .engboard version 2. Standard drawings continue to use version 1.
 

@@ -1,3 +1,3 @@
-# SketchGlide icon
+# Velin icon
 
-Original vector artwork created for SketchGlide on 12 October 2026: a continuous cream S curve on a teal tile, with a gold nib and dot. No external logo or SF Symbol is used. The included AppKit generator `BuildSupport/RenderMark.swift` renders the mark. Native icon sizes were produced with sips and iconutil. Copyright 2026 Karim Eldamaty; MIT licensed.
+The Mac preview uses the blue tile and white ink stroke from Karim Eldamaty's installed Velin 1.0.0 build 116. The copy of AppIcon.icns has SHA-256 e47ca47deeb8100f98a460796243e87cf48658f924170a9bfd1099310ba3a7ad. The library sidebar uses the same icon as Finder. The older SketchGlide rendering script describes the historical artwork.

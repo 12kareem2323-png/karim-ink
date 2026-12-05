@@ -216,7 +216,7 @@ struct AssistantPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
-                Image(systemName: "sparkles").foregroundStyle(.teal)
+                Image(systemName: "sparkles").foregroundStyle(ChromePalette.accent)
                 Text("AI Assistant").font(.headline)
                 Spacer()
                 Button { showSettings = true } label: { Image(systemName: "gearshape") }
@@ -260,7 +260,7 @@ struct AssistantPanel: View {
                             }
                             .padding(12)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(message.role == "user" ? Color.teal.opacity(0.11) : Color.secondary.opacity(0.07))
+                            .background(message.role == "user" ? ChromePalette.accent.opacity(0.11) : Color.secondary.opacity(0.07))
                             .clipShape(RoundedRectangle(cornerRadius: 12)).id(message.id)
                         }
                         if conversation.busy {
@@ -331,7 +331,7 @@ struct AssistantPanel: View {
                 } else {
                     Button("Send", systemImage: "arrow.up") { send() }
                         .keyboardShortcut(.return, modifiers: .command)
-                        .buttonStyle(.borderedProminent).tint(.teal)
+                        .buttonStyle(.borderedProminent).tint(ChromePalette.accent)
                         .disabled(prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }

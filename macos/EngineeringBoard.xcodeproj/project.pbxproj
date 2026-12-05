@@ -1038,8 +1038,8 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				"MARKETING_VERSION" = "0.3.1";
-				"CURRENT_PROJECT_VERSION" = "2";
+				"MARKETING_VERSION" = "0.3.2";
+				"CURRENT_PROJECT_VERSION" = "3";
 			};
 			"name" = "Debug";
 		};
@@ -1062,8 +1062,8 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				"MARKETING_VERSION" = "0.3.1";
-				"CURRENT_PROJECT_VERSION" = "2";
+				"MARKETING_VERSION" = "0.3.2";
+				"CURRENT_PROJECT_VERSION" = "3";
 			};
 			"name" = "Release";
 		};

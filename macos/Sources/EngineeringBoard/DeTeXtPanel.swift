@@ -30,8 +30,8 @@ struct DeTeXtWorkbench: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 12) {
                 Image(systemName: "function").font(.system(size: 24, weight: .semibold))
-                    .foregroundStyle(.teal).frame(width: 46, height: 46)
-                    .background(Color.teal.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+                    .foregroundStyle(ChromePalette.accent).frame(width: 46, height: 46)
+                    .background(ChromePalette.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
                 VStack(alignment: .leading, spacing: 3) {
                     Text("DeTeXt maths").font(.title2.bold())
                     Text("Symbols, LaTeX and editable engineering formulae").font(.callout).foregroundStyle(.secondary)
@@ -188,7 +188,7 @@ private struct DeTeXtAboutPanel: View {
                 }.padding(16).glassPanel(radius: 12)
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Open the original DeTeXt app").font(.headline)
-                    Text("The original app opens in its own window. This section uses its published symbol model with SketchGlide’s drawing and formula tools.")
+                    Text("The original app opens in its own window. This section uses its published symbol model with Velin’s drawing and formula tools.")
                         .font(.callout).foregroundStyle(.secondary)
                     Button("Open original DeTeXt") { openOriginalApplication() }
                         .buttonStyle(.bordered).disabled(installedApplication == nil)

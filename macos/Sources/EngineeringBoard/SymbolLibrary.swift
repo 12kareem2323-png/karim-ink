@@ -28,7 +28,7 @@ struct SymbolLibrary: View {
             Toggle("Place at next canvas click", isOn: $stampOnClick).toggleStyle(.checkbox).font(.caption)
             if let id = session.pendingStampSymbolID, let symbol = SymbolCatalog.definition(id: id) {
                 HStack {
-                    Text("Stamping \(symbol.name). Esc returns to drawing.").font(.caption).foregroundStyle(.teal)
+                    Text("Stamping \(symbol.name). Esc returns to drawing.").font(.caption).foregroundStyle(ChromePalette.accent)
                     Button("Cancel") { session.pendingStampSymbolID = nil }.controlSize(.small)
                 }
             }
