@@ -1,14 +1,16 @@
-<img src="docs/karim-eldamaty/velin-icon.png" width="72" height="72" alt="Velin app icon">
+<img src="docs/assets/velin-icon.png" width="72" height="72" alt="Velin app icon">
 
-# Velin
+# Velin by Kareem
 
 A personal whiteboard and notebook **made by Karim Eldamaty**. Draw, write, make diagrams and keep editable notes in native Windows and Mac apps.
 
-[Website](https://12kareem2323-png.github.io/karim-ink/) · [Downloads](#download-velin) · [First-launch help](SUPPORT.md) · [Report a problem](https://github.com/12kareem2323-png/karim-ink/issues/new/choose)
+[Website](https://12kareem2323-png.github.io/karim-ink/kareem/) · [Downloads](#download-velin) · [First-launch help](SUPPORT.md) · [Report a problem](https://github.com/12kareem2323-png/karim-ink/issues/new/choose)
 
-![Velin Windows Test 6 with the assistant panel open](docs/assets/velin-windows-test6.png)
+## See Velin
 
-*Windows Test 6. The Mac offline preview has a separate interface and library.*
+| Mac Offline Preview 0.3.2 | Windows Test 6 |
+| --- | --- |
+| [![Velin Mac PDF notebook with an annotated drawing](docs/assets/velin-mac-notebook.webp)](docs/assets/velin-mac-notebook.webp) | [![Velin Windows drawing tools and local assistant](docs/assets/velin-windows-test6.png)](docs/assets/velin-windows-test6.png) |
 
 ## Download Velin
 
@@ -48,6 +50,6 @@ Original code and assets are **MIT licensed**; bundled models and dependencies k
 
 [itch.io listing](https://12kareem2323-png.itch.io/karim-ink) · [SourceForge listing](https://sourceforge.net/projects/karim-ink/) · [Release archive, including earlier SketchGlide builds](https://github.com/12kareem2323-png/karim-ink/releases). The GitHub release pages linked in the download table identify the current version and its files; check a mirror's version before downloading.
 
-The repository address remains `karim-ink` so existing links continue to work. The app is called **Velin**. Microsoft Store and Mac App Store listings have not been submitted or approved. [Publishing guidance](PUBLISHING.md) · [Publishing checklist](https://12kareem2323-png.github.io/karim-ink/publishing.html)
+The repository address remains `karim-ink` so existing links continue to work. The app is called **Velin** and the website is branded **Velin by Kareem**. Microsoft Store and Mac App Store listings have not been submitted or approved. [Publishing guidance](PUBLISHING.md) · [Publishing checklist](https://12kareem2323-png.github.io/karim-ink/publishing.html)
 
 [Optional PayPal support](https://paypal.me/KEldamaty) goes directly to Karim Eldamaty's public PayPal page. Donations do not unlock features or buy a guaranteed support response; the app does not collect payment details.
