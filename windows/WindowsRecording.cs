@@ -12,12 +12,14 @@ public sealed partial class MainWindow
     private CanvasRecording? recording;
     private Board? lessonRecordingBoard;
     private string? recordingDestination, lastLessonRecording;
-    private bool recordingBusy, includeLessonMicrophone;
+    private bool recordingBusy, recordingDiscarding, includeLessonMicrophone;
     private readonly TextBlock recordingLabel = VelinChrome.Text("Record lesson", 12, bold: true);
     private readonly DispatcherTimer recordingBadgeTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private Button recordLessonButton = null!;
 
     internal bool IsLessonRecording => recording is not null;
+    internal bool HasUnsavedLessonRecording => recording is { IsStopped: true };
+    internal string? LessonRecordingCaptureDirectory => recording?.CaptureDirectory;
 
     private FrameworkElement BuildLessonRecordingControls()
     {
@@ -60,7 +62,16 @@ public sealed partial class MainWindow
             menu.Items.Add(microphone);
         }
         else if (!recordingBusy)
-            UI.Menu(menu, "Stop and save recording", () => _ = StopRecordingAsync());
+        {
+            if (recording is not { HasNoUsableFrames: true })
+                UI.Menu(menu, HasUnsavedLessonRecording ? "Retry saving recording" : "Stop and save recording", () => _ = StopRecordingAsync());
+            if (HasUnsavedLessonRecording)
+            {
+                if (recording is not { HasNoUsableFrames: true })
+                    UI.Menu(menu, "Save recording as…", () => _ = SaveRecordingElsewhereAsync());
+                UI.Menu(menu, "Discard unsaved recording…", () => _ = DiscardUnsavedLessonRecordingAsync());
+            }
+        }
 
         if (lastLessonRecording is { } saved && File.Exists(saved))
             UI.Menu(menu, "Open last recording", () => OpenReplay(saved));
@@ -73,6 +84,11 @@ public sealed partial class MainWindow
         if (recordingBusy) return;
         if (recording is not null)
         {
+            if (recording.HasNoUsableFrames)
+            {
+                await DiscardUnsavedLessonRecordingAsync();
+                return;
+            }
             await StopRecordingAsync();
             return;
         }
@@ -94,14 +110,14 @@ public sealed partial class MainWindow
         }
     }
 
-    internal async Task StartLessonRecordingAsync(string destination, bool withAudio)
+    internal async Task StartLessonRecordingAsync(string destination, bool withAudio, CanvasRecording? capture = null)
     {
         if (recording is not null || recordingBusy) throw new InvalidOperationException("A recording is already active.");
         recordingBusy = true;
         RefreshRecordingControls();
         try
         {
-            var current = new CanvasRecording(() => editing ? Canvas : null, () => Canvas.VisualRevision);
+            var current = capture ?? new CanvasRecording(() => editing ? Canvas : null, () => Canvas.VisualRevision);
             await current.StartAsync(withAudio);
             recording = current;
             recordingDestination = destination;
@@ -121,14 +137,19 @@ public sealed partial class MainWindow
     private void RefreshRecordingControls()
     {
         if (recordingBusy)
-            recordingLabel.Text = recording is null ? "Starting…" : "Saving…";
+            recordingLabel.Text = recording is null ? "Starting…" : recordingDiscarding ? "Discarding…" : "Saving…";
+        else if (recording is { HasNoUsableFrames: true })
+            recordingLabel.Text = "Recording failed";
+        else if (HasUnsavedLessonRecording)
+            recordingLabel.Text = "Unsaved · Retry";
         else if (recording is { } current)
             recordingLabel.Text = "Stop  " + current.Elapsed.ToString(@"h\:mm\:ss") + (current.AudioActive ? " · Mic" : "");
         else
             recordingLabel.Text = includeLessonMicrophone ? "Record with mic" : "Record lesson";
 
         recordLessonButton.IsEnabled = !recordingBusy;
-        string action = recording is null ? "Record lesson" : "Stop and save recording";
+        string action = recording is null ? "Record lesson" : recording.HasNoUsableFrames ? "Discard unsaved recording" :
+            HasUnsavedLessonRecording ? "Retry saving recording" : "Stop and save recording";
         if (AutomationProperties.GetName(recordLessonButton) != action)
             AutomationProperties.SetName(recordLessonButton, action);
         recordLessonButton.ToolTip = action + " (Ctrl+Shift+R)";
@@ -143,48 +164,105 @@ public sealed partial class MainWindow
             var copies = await SaveLessonRecordingAsync();
             var status = copies.Video is null ? "Replay saved. Open the recording to watch it." : "Replay and MP4 saved.";
             if (copies.Audio is not null) status += " Microphone audio saved as WAV.";
+            if (copies.VideoError is not null) status += " MP4 export was incomplete; the editable replay is safe.";
             SetStatus(status);
             return true;
         }
         catch (Exception error)
         {
-            UI.Error(this, error);
+            string recovery = recording is { HasNoUsableFrames: true }
+                ? "No teaching frames were captured, so this lesson cannot be saved. " +
+                    "Choose Discard unsaved recording… in recording options to release it and record again."
+                : HasUnsavedLessonRecording
+                ? "Recording is stopped but unsaved. Its frames, audio and original board are retained while Velin is open. " +
+                    "Retry saving, or choose Save recording as… in recording options."
+                : "Recording is still active. Try stopping it again.";
+            SetStatus(recovery);
+            UI.Error(this, new IOException(recovery + " " + error.Message, error));
             return false;
         }
     }
 
-    internal async Task<(string? Video, string? Audio, ReplayEncoderProcess.Result? VideoInfo, string? VideoError)> SaveLessonRecordingAsync()
+    internal async Task<bool> DiscardUnsavedLessonRecordingAsync(Func<bool>? confirm = null)
     {
-        if (recordingBusy || recording is not { } current || recordingDestination is not { } destination)
-            throw new InvalidOperationException("There is no active lesson recording to save.");
-        recordingBusy = true;
+        if (recordingBusy || recording is not { IsStopped: true } current) return false;
+        bool approved = confirm?.Invoke() ?? MessageBox.Show(this,
+            "Discard this unsaved lesson recording? Its temporary frames and microphone audio will be deleted. " +
+            "Your notebook drawing and any previously saved replay will be kept.",
+            "Discard unsaved recording", MessageBoxButton.YesNo, MessageBoxImage.Warning,
+            MessageBoxResult.No) == MessageBoxResult.Yes;
+        if (!approved) return false;
+        recordingBusy = recordingDiscarding = true;
         recordingBadgeTimer.Stop();
         RefreshRecordingControls();
         try
         {
-            Canvas.FinishStroke();
-            var source = editing ? Session.Board : lessonRecordingBoard;
-            var snapshot = source is null
-                ? new Board { Title = Path.GetFileNameWithoutExtension(destination) }
-                : BoardCodec.Clone(source);
-            snapshot.Notes = "";
-            snapshot.NotionURL = "";
-            snapshot.WhiteboardURL = "";
-            var copies = await current.StopAsync(destination, snapshot);
-            lastLessonRecording = destination;
-            return copies;
-        }
-        catch
-        {
             await current.CancelAsync();
-            throw;
-        }
-        finally
-        {
             recording = null;
             recordingDestination = null;
             lessonRecordingBoard = null;
+            SetStatus("Unsaved lesson recording discarded. Your notebook drawing is unchanged.");
+            return true;
+        }
+        catch (Exception error)
+        {
+            UI.Error(this, new IOException("The temporary recording could not be removed. Try discarding it again. " + error.Message, error));
+            return false;
+        }
+        finally
+        {
+            recordingBusy = recordingDiscarding = false;
+            UpdateEditorGlass();
+            RefreshRecordingControls();
+        }
+    }
+
+    private async Task SaveRecordingElsewhereAsync()
+    {
+        if (recordingBusy || !HasUnsavedLessonRecording) return;
+        var picker = new SaveFileDialog
+        {
+            Filter = "Velin recording|*.velinreplay", DefaultExt = ReplayProject.Extension, AddExtension = true,
+            FileName = Path.GetFileName(recordingDestination)
+        };
+        if (picker.ShowDialog(this) != true) return;
+        recordingDestination = picker.FileName;
+        await StopRecordingAsync();
+    }
+
+    internal async Task<(string? Video, string? Audio, ReplayEncoderProcess.Result? VideoInfo, string? VideoError)> SaveLessonRecordingAsync(string? saveAs = null)
+    {
+        if (recordingBusy || recording is not { } current || recordingDestination is not { } destination)
+            throw new InvalidOperationException("There is no active lesson recording to save.");
+        recordingBusy = true;
+        if (saveAs is not null) recordingDestination = destination = saveAs;
+        recordingBadgeTimer.Stop();
+        RefreshRecordingControls();
+        try
+        {
+            Board? snapshot = null;
+            if (!current.IsStopped)
+            {
+                Canvas.FinishStroke();
+                var source = editing ? Session.Board : lessonRecordingBoard;
+                snapshot = source is null
+                    ? new Board { Title = Path.GetFileNameWithoutExtension(destination) }
+                    : BoardCodec.Clone(source);
+                snapshot.Notes = "";
+                snapshot.NotionURL = "";
+                snapshot.WhiteboardURL = "";
+            }
+            var copies = await current.StopAsync(destination, snapshot);
+            lastLessonRecording = destination;
+            recording = null;
+            recordingDestination = null;
+            lessonRecordingBoard = null;
+            return copies;
+        }
+        finally
+        {
             recordingBusy = false;
+            if (recording is { IsStopped: false }) recordingBadgeTimer.Start();
             UpdateEditorGlass();
             RefreshRecordingControls();
         }
@@ -209,6 +287,7 @@ public sealed partial class MainWindow
     private async Task<bool> FinishRecordingBeforeLeavingAsync()
     {
         if (recordingBusy) return false;
+        if (recording is { HasNoUsableFrames: true }) return await DiscardUnsavedLessonRecordingAsync();
         return recording is null || await StopRecordingAsync();
     }
 }

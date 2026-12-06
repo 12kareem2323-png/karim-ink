@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using System.Text.Json;
 using Windows.Media.Editing;
 using Windows.Storage;
@@ -12,8 +13,9 @@ internal static class ReplayEncoderProcess
     private const string ResultName = "encoder-result.json";
     internal sealed record Result(uint Width, uint Height, double DurationMs, int AudioTracks);
 
-    internal static async Task<Result> EncodeAsync(string folder, ReplayIndex index)
+    internal static async Task<Result> EncodeAsync(string folder, ReplayIndex index, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ReplayProject.Validate(index);
         File.WriteAllText(Path.Combine(folder, RequestName), JsonSerializer.Serialize(index));
         var start = new ProcessStartInfo(Environment.ProcessPath ?? throw new InvalidOperationException("Velin cannot launch its encoder."))
@@ -26,16 +28,69 @@ internal static class ReplayEncoderProcess
         start.ArgumentList.Add("--encode-replay");
         start.ArgumentList.Add(folder);
         using var worker = Process.Start(start) ?? throw new InvalidOperationException("Velin could not launch its encoder.");
-        var errors = worker.StandardError.ReadToEndAsync();
-        await worker.WaitForExitAsync();
-        string error = (await errors).Trim();
-        if (worker.ExitCode != 0)
+        using var outputCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var errors = ReadErrorsAsync(worker.StandardError, outputCancellation.Token);
+        try
         {
-            File.Delete(Path.Combine(folder, ReplayProject.VideoName));
-            throw new IOException(error.Length > 0 ? error : $"The video encoder exited with code {worker.ExitCode}.");
+            // Long lessons still save their editable replay first. MP4 is optional and
+            // cannot hold the drawing window indefinitely when a native encoder hangs.
+            var timeout = TimeSpan.FromMilliseconds(Math.Clamp(index.DurationMs * 2 + 30_000, 30_000, 300_000));
+            await WaitForExitAsync(worker, timeout, cancellationToken);
+            string error = (await errors.WaitAsync(TimeSpan.FromSeconds(2), cancellationToken)).Trim();
+            if (worker.ExitCode != 0)
+                throw new IOException(error.Length > 0 ? error : $"The video encoder exited with code {worker.ExitCode}.");
+            var resultFile = new FileInfo(Path.Combine(folder, ResultName));
+            if (resultFile.Length is < 1 or > 4096)
+                throw new InvalidDataException("The video encoder returned an invalid result size.");
+            var json = File.ReadAllText(resultFile.FullName);
+            Result result;
+            try { result = JsonSerializer.Deserialize<Result>(json) ?? throw new InvalidDataException("The video encoder returned no result."); }
+            catch (JsonException parseError) { throw new InvalidDataException("The video encoder returned malformed media properties.", parseError); }
+            if (result.Width != index.Width || result.Height != index.Height || !double.IsFinite(result.DurationMs) ||
+                result.DurationMs <= 0 || result.DurationMs > ReplayProject.MaximumDurationMs + 1000 ||
+                result.AudioTracks != (index.HasAudio ? 1 : 0))
+                throw new InvalidDataException("The video encoder returned invalid media properties.");
+            return result;
         }
-        var json = File.ReadAllText(Path.Combine(folder, ResultName));
-        return JsonSerializer.Deserialize<Result>(json) ?? throw new InvalidDataException("The video encoder returned no result.");
+        catch
+        {
+            try { File.Delete(Path.Combine(folder, ReplayProject.VideoName)); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+            throw;
+        }
+        finally { outputCancellation.Cancel(); }
+    }
+
+    private static async Task<string> ReadErrorsAsync(StreamReader reader, CancellationToken cancellationToken)
+    {
+        var message = new StringBuilder();
+        var buffer = new char[1024];
+        try
+        {
+            int count;
+            while ((count = await reader.ReadAsync(buffer.AsMemory(), cancellationToken)) != 0)
+                if (message.Length < 8192) message.Append(buffer, 0, Math.Min(count, 8192 - message.Length));
+        }
+        catch (Exception error) when (error is OperationCanceledException or IOException or ObjectDisposedException) { }
+        return message.ToString();
+    }
+
+    internal static async Task WaitForExitAsync(Process worker, TimeSpan timeout, CancellationToken cancellationToken = default)
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(timeout);
+        try { await worker.WaitForExitAsync(deadline.Token); }
+        catch (OperationCanceledException)
+        {
+            try { if (!worker.HasExited) worker.Kill(entireProcessTree: true); }
+            catch (Exception error) when (error is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+            // Give native handles a bounded opportunity to close before capture cleanup.
+            using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            try { await worker.WaitForExitAsync(cleanup.Token); }
+            catch (OperationCanceledException) { }
+            if (cancellationToken.IsCancellationRequested) throw;
+            throw new TimeoutException("MP4 export took too long. The editable lesson recording is saved and can still be played.");
+        }
     }
 
     internal static async Task RunAsync(string directory)

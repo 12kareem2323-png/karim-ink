@@ -97,6 +97,12 @@ jobs:
             ${{ runner.temp }}/velin-runtime-checks/compact-drawing.png
             ${{ runner.temp }}/velin-runtime-checks/drawing-light.png
             ${{ runner.temp }}/velin-runtime-checks/drawing-dark.png
+            ${{ runner.temp }}/velin-runtime-checks/assistant-*.png
+            ${{ runner.temp }}/velin-runtime-checks/assistant-layout-results.json
+            ${{ runner.temp }}/velin-runtime-checks/recording-retry-result.json
+            ${{ runner.temp }}/velin-runtime-checks/recording-failed-capture-discard.json
+            ${{ runner.temp }}/velin-runtime-checks/recording-retry.velinreplay
+            ${{ runner.temp }}/velin-runtime-checks/audio-retry.velinreplay
             ${{ runner.temp }}/velin-runtime-checks/pdf-whiteboard.png
             ${{ runner.temp }}/velin-runtime-checks/velin-replay-test.mp4
             ${{ runner.temp }}/velin-runtime-checks/velin-replay-test.velinreplay

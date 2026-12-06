@@ -24,15 +24,23 @@ internal sealed class CanvasRecording
     private MediaCapture? microphone;
     private Exception? captureError;
     private readonly Func<long> visualRevision;
+    private readonly Func<BitmapSource, string, long> writeFrame;
+    private StoppedLessonCapture? stopped;
+    private byte[]? stoppedDocument;
 
     internal TimeSpan Elapsed => clock.Elapsed;
     internal bool AudioActive => microphone is not null;
+    internal bool IsStopped { get; private set; }
+    internal bool HasNoUsableFrames => IsStopped && frameTimes.Count == 0;
+    internal string CaptureDirectory => directory;
     internal event Action? LimitReached;
 
-    internal CanvasRecording(Func<FrameworkElement?> captureTarget, Func<long> visualRevision)
+    internal CanvasRecording(Func<FrameworkElement?> captureTarget, Func<long> visualRevision,
+        Func<BitmapSource, string, long>? writeFrame = null)
     {
         this.captureTarget = captureTarget;
         this.visualRevision = visualRevision;
+        this.writeFrame = writeFrame ?? WriteFrame;
         timer.Tick += (_, _) => Capture();
     }
 
@@ -63,53 +71,30 @@ internal sealed class CanvasRecording
         }
     }
 
-    internal async Task<(string? Video, string? Audio, ReplayEncoderProcess.Result? VideoInfo, string? VideoError)> StopAsync(string destination, Board board)
+    internal async Task<(string? Video, string? Audio, ReplayEncoderProcess.Result? VideoInfo, string? VideoError)> StopAsync(string destination, Board? board)
     {
-        timer.Stop();
-        clock.Stop();
-        await ObserveFrameAsync();
-        long duration = Math.Clamp(clock.ElapsedMilliseconds + 101, 101, ReplayProject.MaximumDurationMs);
-        Capture(force: true, when: Math.Min(duration - 1, clock.ElapsedMilliseconds));
-        await ObserveFrameAsync();
-        bool audio = await ReleaseMicrophoneAsync();
-        if (captureError is not null && frameTimes.Count == 0) throw captureError;
-        var index = new ReplayIndex(1, Width, Height, duration, frameTimes.ToArray(), 0, audio);
-
-        string? exportedVideo = null, exportedAudio = null, videoError = null;
-        ReplayEncoderProcess.Result? videoInfo = null;
-        var videoPath = Path.Combine(directory, ReplayProject.VideoName);
-        var audioPath = Path.Combine(directory, ReplayProject.AudioName);
-        try
+        if (stopped is null)
         {
-            try { videoInfo = await ReplayEncoderProcess.EncodeAsync(directory, index); }
-            catch (Exception error) when (error is IOException or InvalidOperationException or System.Runtime.InteropServices.COMException or NotSupportedException)
-            {
-                videoError = error.Message;
-            }
-            var document = await Task.Run(() => BoardCodec.SerializeBytes(board));
-            await Task.Run(() => ReplayProject.Save(destination, directory, index, document));
-
-            // Sidecars are convenience copies. Keep existing files and use a free filename.
-            if (File.Exists(videoPath)) exportedVideo = await CopySidecarAsync(videoPath, destination, ".mp4");
-            if (audio) exportedAudio = await CopySidecarAsync(audioPath, destination, ".wav");
-            return (exportedVideo, exportedAudio, videoInfo, videoError);
+            // Freeze the board before yielding: retries must never capture later edits.
+            stoppedDocument ??= BoardCodec.SerializeBytes(board ?? throw new InvalidOperationException("The lesson board is missing."));
+            timer.Stop();
+            clock.Stop();
+            IsStopped = true;
+            await ObserveFrameAsync();
+            long duration = Math.Clamp(clock.ElapsedMilliseconds + 101, 101, ReplayProject.MaximumDurationMs);
+            Capture(force: true, when: Math.Min(duration - 1, clock.ElapsedMilliseconds));
+            await ObserveFrameAsync();
+            bool audio = await ReleaseMicrophoneAsync();
+            if (frameTimes.Count == 0)
+                throw new IOException("No teaching frames were captured, so this lesson cannot be saved. " +
+                    "Choose Discard unsaved recording… in recording options to release it and record again.", captureError);
+            var index = new ReplayIndex(1, Width, Height, duration, frameTimes.ToArray(), 0, audio);
+            stopped = new StoppedLessonCapture(directory, index, stoppedDocument);
         }
-        finally { DeleteTemporaryFiles(); }
-    }
-
-    private static async Task<string?> CopySidecarAsync(string source, string projectPath, string extension)
-    {
-        var path = Path.ChangeExtension(projectPath, extension);
-        if (File.Exists(path)) path = $"{Path.ChangeExtension(projectPath, null)}-{Guid.NewGuid().ToString("N")[..8]}{extension}";
-        var staging = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try
-        {
-            await Task.Run(() => File.Copy(source, staging));
-            File.Move(staging, path);
-            return path;
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
-        finally { try { File.Delete(staging); } catch (IOException) { } }
+        var result = await stopped.SaveAsync(destination);
+        // A failed destination retains every frame, audio file and frozen board for retry.
+        DeleteTemporaryFiles();
+        return result;
     }
 
     private async Task ObserveFrameAsync()
@@ -150,11 +135,7 @@ internal sealed class CanvasRecording
             pending = Task.Run(() =>
             {
                 var path = Path.Combine(directory, ReplayProject.FrameName(number));
-                var encoder = new JpegBitmapEncoder { QualityLevel = 76 };
-                encoder.Frames.Add(BitmapFrame.Create(bitmap));
-                using var file = File.Create(path);
-                encoder.Save(file);
-                return file.Length;
+                return writeFrame(bitmap, path);
             }).ContinueWith(task =>
             {
                 frameBytes += task.GetAwaiter().GetResult();
@@ -163,6 +144,15 @@ internal sealed class CanvasRecording
                 TaskScheduler.FromCurrentSynchronizationContext());
         }
         catch (Exception error) { captureError = error; }
+    }
+
+    private static long WriteFrame(BitmapSource bitmap, string path)
+    {
+        var encoder = new JpegBitmapEncoder { QualityLevel = 76 };
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using var file = File.Create(path);
+        encoder.Save(file);
+        return file.Length;
     }
 
     internal static BitmapSource CaptureFrame(FrameworkElement canvas)
@@ -204,7 +194,9 @@ internal sealed class CanvasRecording
         clock.Stop();
         await ObserveFrameAsync();
         await ReleaseMicrophoneAsync();
-        DeleteTemporaryFiles();
+        // Explicit discard reports cleanup errors instead of pretending retained files
+        // were removed. Automatic post-save cleanup remains best effort.
+        if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
     }
 
     private async Task<bool> ReleaseMicrophoneAsync()
@@ -229,5 +221,59 @@ internal sealed class CanvasRecording
         try { Directory.Delete(directory, recursive: true); }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
+    }
+}
+
+/// The stopped lesson is immutable even when the teacher continues editing the canvas.
+internal sealed class StoppedLessonCapture(string directory, ReplayIndex index, byte[] document)
+{
+    private readonly ReplayIndex index = index with { FrameTimesMs = (long[])index.FrameTimesMs.Clone() };
+    private readonly byte[] document = (byte[])document.Clone();
+
+    internal async Task<(string? Video, string? Audio, ReplayEncoderProcess.Result? VideoInfo, string? VideoError)> SaveAsync(
+        string destination, Func<string, ReplayIndex, Task<ReplayEncoderProcess.Result>>? encoder = null)
+    {
+        // Commit an editable replay before starting the optional native encoder. A crash or
+        // timeout during encoding leaves this complete replay at the chosen destination.
+        await Task.Run(() => ReplayProject.Save(destination, directory, index, document));
+        string? videoError = null;
+        ReplayEncoderProcess.Result? videoInfo = null;
+        try
+        {
+            videoInfo = await (encoder ?? ((folder, replay) => ReplayEncoderProcess.EncodeAsync(folder, replay)))(directory, index);
+            await Task.Run(() => ReplayProject.Save(destination, directory, index, document));
+        }
+        catch (Exception error) when (error is IOException or InvalidOperationException or
+            System.Runtime.InteropServices.COMException or NotSupportedException or TimeoutException or
+            OperationCanceledException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            videoError = error.Message;
+        }
+
+        // Sidecars are convenience copies. Keep existing files and use a free filename.
+        var video = videoInfo is not null
+            ? await CopySidecarAsync(Path.Combine(directory, ReplayProject.VideoName), destination, ".mp4") : null;
+        var audio = index.HasAudio
+            ? await CopySidecarAsync(Path.Combine(directory, ReplayProject.AudioName), destination, ".wav") : null;
+        return (video, audio, videoInfo, videoError);
+    }
+
+    private static async Task<string?> CopySidecarAsync(string source, string projectPath, string extension)
+    {
+        var path = Path.ChangeExtension(projectPath, extension);
+        if (File.Exists(path)) path = $"{Path.ChangeExtension(projectPath, null)}-{Guid.NewGuid().ToString("N")[..8]}{extension}";
+        var staging = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            await Task.Run(() => File.Copy(source, staging));
+            File.Move(staging, path);
+            return path;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
+        finally
+        {
+            try { File.Delete(staging); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        }
     }
 }

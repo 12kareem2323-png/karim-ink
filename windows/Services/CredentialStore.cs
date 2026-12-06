@@ -62,10 +62,10 @@ public static class CredentialStore
     }
 }
 
-public enum AIBackend { Auto, Local, OpenAI }
+public enum AIBackend { Auto = 0, Local = 1, OpenAI = 2, Bundled = 3 }
 public sealed class AISettingsConfig
 {
-    public AIBackend Backend { get; set; } = AIBackend.Auto;
+    public AIBackend Backend { get; set; } = AIBackend.Bundled;
     public string Model { get; set; } = "gpt-4.1";
     public string LocalModel { get; set; } = "";
     private static string SettingsPath => Path.Combine(ServicePaths.UserDataDirectory, "assistant.json");
@@ -77,7 +77,7 @@ public sealed class AISettingsConfig
     public void Validate()
     {
         Model = (Model ?? "").Trim(); LocalModel = (LocalModel ?? "").Trim();
-        if (!Enum.IsDefined(Backend)) throw new ArgumentException("Choose Auto, Local or OpenAI.");
+        if (!Enum.IsDefined(Backend)) throw new ArgumentException("Choose the bundled assistant, Ollama or OpenAI.");
         if (Model.Length is < 1 or > 120 || LocalModel.Length > 120 || Model.Any(char.IsControl) || LocalModel.Any(char.IsControl)) throw new ArgumentException("Use a valid model name of at most 120 characters.");
     }
     public void Save()
@@ -87,8 +87,15 @@ public sealed class AISettingsConfig
         File.WriteAllText(SettingsPath + ".new", JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
         File.Move(SettingsPath + ".new", SettingsPath, true);
     }
-    public AIBackend EffectiveBackend => Backend == AIBackend.Auto ? (LocalModel.Length > 0 ? AIBackend.Local : AIBackend.OpenAI) : Backend;
-    public string RouteDescription => EffectiveBackend == AIBackend.Local ? "Local Ollama · 127.0.0.1 · " + (LocalModel.Length > 0 ? LocalModel : "choose a model") : "OpenAI cloud · " + Model;
+    public AIBackend EffectiveBackend => Backend == AIBackend.Auto
+        ? string.IsNullOrWhiteSpace(LocalModel) ? AIBackend.Bundled : AIBackend.Local
+        : Backend;
+    public string RouteDescription => EffectiveBackend switch
+    {
+        AIBackend.Bundled => BundledAssistant.ModelName + " · Offline",
+        AIBackend.Local => "Local Ollama · 127.0.0.1 · " + (LocalModel.Length > 0 ? LocalModel : "choose a model"),
+        _ => "OpenAI cloud · " + Model
+    };
 }
 
 internal static class ServicePaths

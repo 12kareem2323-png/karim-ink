@@ -11,6 +11,8 @@ from urllib.request import urlopen
 import xml.etree.ElementTree as ET
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
+from bundle_assistant import verify_bundle
+
 
 PDFIUM_VERSION = "160.0.8193"
 PDFIUM_ARCHIVE = "https://github.com/bblanchon/pdfium-binaries/releases/download/chromium/8193/pdfium-win-x64.tgz"
@@ -85,6 +87,7 @@ def main():
             if binary.read(6) != b"PE\x00\x00\x64\x86":
                 parser.error(f"Expected an x64 binary for {name}.")
 
+    verify_bundle(payload)
     stage_pdfium_notices(payload, project)
     name = f"Velin-{version}-Windows-x64"
     output.mkdir(parents=True, exist_ok=True)
