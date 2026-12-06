@@ -1,22 +1,25 @@
 {
-  "name": "SketchGlide",
-  "version": "0.2.0",
-  "label": "0.2 Test",
-  "status": "Test release",
-  "signing": "Unnotarized · ad hoc signed",
-  "downloadUrl": "https://github.com/12kareem2323-png/karim-ink/releases/download/v0.2.0-test/SketchGlide-0.2.0-macOS-arm64-Test-unnotarized.dmg",
-  "windowsDownloadUrl": "https://github.com/12kareem2323-png/karim-ink/releases/download/v0.2.0-test/SketchGlide-0.2.0-Windows-x64-Test.zip",
-  "windowsLabel": "0.2 Test · Windows 11 x64",
-  "windowsStatus": "Unsigned Test release",
+  "name": "Velin",
+  "checkedOn": "2026-12-06",
+  "websiteUrl": "https://12kareem2323-png.github.io/karim-ink/",
   "repositoryUrl": "https://github.com/12kareem2323-png/karim-ink",
-  "checksumsUrl": "https://github.com/12kareem2323-png/karim-ink/releases/download/v0.2.0-test/SHA256SUMS.txt",
-  "websiteUrl": "https://karim-ink.stonyvale1.chatgpt.site",
-  "previewAsset": "assets/preview.png",
-  "previewKind": "screenshot",
-  "donations": [
-    {
-      "name": "Support SketchGlide with PayPal",
-      "url": "https://paypal.me/KEldamaty"
-    }
-  ]
+  "offlineModel": "Qwen2.5 0.5B Instruct",
+  "windows": {
+    "label": "Windows Test 6",
+    "version": "1.0.0-test.6",
+    "tag": "velin-windows-v1.0.0-test.6",
+    "file": "Velin-1.0.0-test.6-Windows-x64.zip",
+    "sha256": "37e13a23a25abd7fba876a1acea60ec864e1f09635996083fd1eb19527cd1d59",
+    "bytes": 527938918,
+    "source": "0155b3e776f0aa55fc9ffd09693f10a663557403"
+  },
+  "mac": {
+    "label": "Mac Offline Preview 0.3.2",
+    "version": "0.3.2",
+    "tag": "velin-mac-v0.3.2-offline",
+    "file": "Velin-Offline-Preview-0.3.2-macOS-arm64.zip",
+    "sha256": "446f0eff863197bf3ea7eef3f368ca81b84cf16b2905bb1e04fcdbe73a21e353",
+    "bytes": 425975612,
+    "source": "c660410c5e101ab6bf9cece927f5abfac8bc692f"
+  }
 }

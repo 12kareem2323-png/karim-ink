@@ -1,5 +1,5 @@
 name: Bug report
-description: Report a reproducible problem in the Mac or Windows Test.
+description: Report a reproducible problem in a Velin Mac or Windows build.
 title: "[Bug] "
 body:
   - type: markdown
@@ -9,7 +9,7 @@ body:
     id: version
     attributes:
       label: App, OS and processor
-      placeholder: "SketchGlide 0.2.0 Test; Windows/macOS version; processor"
+      placeholder: "Velin Windows 1.0.0-test.6 or Mac Offline Preview 0.3.2; OS version; processor"
     validations:
       required: true
   - type: textarea

@@ -1,52 +1,53 @@
-# Velin by Karim Eldamaty
+<img src="docs/karim-eldamaty/velin-icon.png" width="72" height="72" alt="Velin app icon">
 
-[Visit Karim Eldamaty's Velin website](https://12kareem2323-png.github.io/karim-ink/karim-eldamaty/) · [Velin Windows Test 2](https://github.com/12kareem2323-png/karim-ink/releases/tag/velin-windows-v1.0.0-test.2)
+# Velin
 
-A personal whiteboard and notebook project for drawing, diagrams and lessons.
+A personal whiteboard and notebook **made by Karim Eldamaty**. Draw, write, make diagrams and keep editable notes in native Windows and Mac apps.
 
-## Earlier SketchGlide 0.2 Test release
+[Website](https://12kareem2323-png.github.io/karim-ink/) · [Downloads](#download-velin) · [First-launch help](SUPPORT.md) · [Report a problem](https://github.com/12kareem2323-png/karim-ink/issues/new/choose)
 
-A personal whiteboard project **made by Karim Eldamaty**. Draw, write, make diagrams and explore ideas in native Mac and Windows apps.
+![Velin Windows Test 6 with the assistant panel open](docs/assets/velin-windows-test6.png)
 
-[Download the Test release](https://github.com/12kareem2323-png/karim-ink/releases/tag/v0.2.0-test) · [Website](https://karim-ink.stonyvale1.chatgpt.site/) · [Feedback](https://github.com/12kareem2323-png/karim-ink/issues) · [Support with PayPal](https://paypal.me/KEldamaty)
+*Windows Test 6. The Mac offline preview has a separate interface and library.*
 
-![The native Mac Test with a made-up drawing](assets/workspace-preview.png)
+## Download Velin
 
-## Download
+These are the latest published builds checked on **6 December 2026**. Windows and Mac have separate version numbers and release notes.
 
-- **Mac:** Apple Silicon, macOS 14 or later. Download the DMG or app ZIP. Ad hoc signed and **unnotarized**; macOS may block first launch.
-- **Windows Test:** Windows 11 **Intel/AMD x64**. Extract the entire ZIP, then open `SketchGlide.exe`. The .NET runtime is included. **Unsigned**; Windows may show an unknown-publisher warning.
+| Platform | Published build | Download | Release notes and checksums |
+| --- | --- | --- | --- |
+| Windows 11, Intel/AMD x64 | **1.0.0-test.6** | [Windows ZIP](https://github.com/12kareem2323-png/karim-ink/releases/download/velin-windows-v1.0.0-test.6/Velin-1.0.0-test.6-Windows-x64.zip) | [Windows Test 6](https://github.com/12kareem2323-png/karim-ink/releases/tag/velin-windows-v1.0.0-test.6) |
+| macOS 14 or later, Apple Silicon | **Offline Preview 0.3.2** | [Mac ZIP](https://github.com/12kareem2323-png/karim-ink/releases/download/velin-mac-v0.3.2-offline/Velin-Offline-Preview-0.3.2-macOS-arm64.zip) | [Mac 0.3.2](https://github.com/12kareem2323-png/karim-ink/releases/tag/velin-mac-v0.3.2-offline) |
 
-Optional Windows setup scripts were corrected on 12 October; get the separate [setup helpers](https://github.com/12kareem2323-png/karim-ink/releases/download/v0.2.0-test/SketchGlide-0.2.0-Windows-Setup-Helpers.zip) before using Install.cmd. [Help](SUPPORT.md) explains replacement and checksums. People who already use Scoop can use the new [custom bucket](https://github.com/12kareem2323-png/sketchglide-scoop); manifest/payload validation passed, while an actual Scoop install/uninstall remains untested.
+Extract the complete ZIP before opening `Velin.exe` on Windows or `Velin Offline Preview.app` on Mac. Windows builds are unsigned; the Mac preview is ad hoc signed and unnotarized. See [setup and download verification](SUPPORT.md) for first-launch instructions and SHA-256 values. Keep editable drawings backed up when testing a new build.
 
-These are early Test builds. Keep your editable drawings backed up and read [first-launch help](SUPPORT.md). The Windows app was checked in a Windows ARM virtual machine under x64 emulation; a physical Intel/AMD PC and your own drawing tablet still need testing. The Mac app was checked on Apple Silicon with macOS 27.2. No universal tablet support or locked 120 FPS is promised.
+Both downloads include **Qwen2.5 0.5B** for the bundled local assistant. It can run without an API key; review its answers, especially calculations, units and engineering advice. Windows also offers optional OpenAI and Ollama connections. OpenAI needs your own key, internet access and separate API billing; Ollama requires a separately installed local service/model. The Mac offline preview uses its own library; the two apps do not promise identical features.
 
-## What you can do
+## Drawing and notes
 
-- Draw with **10 adjustable brushes** and **10 backgrounds**. Pan, zoom, use pressure when the driver supplies it, change colour and width, and undo edits.
-- Keep new strokes unselected. Use deliberate selection/lasso, shapes, straightening, rulers, a protractor and millimetre dimensions.
-- Place **380 searchable maths and engineering symbols**. Short diagram animations illustrate motion; they do not simulate real engineering behaviour.
-- Review local text recognition, spelling suggestions and single-symbol maths recognition with **1,098 command classes**. Edit text/formulas, plot functions and use a calculator and unit conversions.
-- Use an optional OpenAI API assistant with your own key and separate API billing. Mac also supports Apple's available on-device model; Windows can connect to a separately installed local Ollama model. Ordinary drawing and saving need no account.
-- Make simple 3D concept sketches with planes and primitives, and retain editable `.karim3d` scenes.
-- Save editable `.engboard` drawings; import images and export PNG/JPEG/PDF. Windows PDF embeds a raster drawing; Mac PDF supports vector output.
-- Copy/paste, export an Excalidraw copy or a Notion-friendly HTML companion, and configure optional Craft exchange. Native apps are not embedded live inside Notion; these routes have different limits.
-- Choose light, dark or system appearance, floating translucent tools and reduced-motion/transparency options.
+The Windows build includes these tools. The Mac release notes describe the separate offline preview's feature set.
 
-The native apps use driver-provided tablet input and are not tied to one brand. Physical pressure, tilt, eraser and remote behaviour need checking with each device/driver. Whole handwritten-equation recognition, multiplayer, circuit simulation and full CAD constraints are not included. Review OCR/AI output, particularly numbers and units.
+- Draw with adjustable pens, colours and paper backgrounds, with tablet pressure when the device and driver supply it.
+- Make diagrams with selection, shapes, rulers, dimensions and maths/engineering symbols.
+- Keep editable drawings locally, import images and export work to share. The Windows app uses `.engboard` drawings and supports PNG/JPEG/PDF export; Windows PDF output embeds a raster drawing.
+- Use the Windows notebook, formula tools, calculator and 3D concept workspace alongside the whiteboard. See each platform's release notes for the tools included in that build.
 
-## Build it with me
+Ordinary drawing and local saving need no account. Physical pressure, tilt, eraser and side-button behaviour still need checking with each tablet and driver. Full CAD constraints, circuit simulation, multiplayer and universal tablet compatibility are not claimed.
 
-**The editable app source is now included:** [macos/](macos/) contains Swift/SwiftUI/AppKit/Metal code; [windows/](windows/) contains C#/WPF code. [BUILDING.md](BUILDING.md) gives commands. Own code and original assets are **MIT licensed**; third-party models and dependencies retain their own [notices](THIRD_PARTY_NOTICES.md). You can fork the repository, make a focused change and open a pull request. See [CONTRIBUTING.md](CONTRIBUTING.md).
+## What has been checked
 
-[Privacy](PRIVACY.md) · [Verification](VERIFICATION.md) · [Release notes](RELEASE_NOTES.md) · [Security](SECURITY.md)
+The **Windows Test 6 release** reports 37 core checks, 22 service scenarios with 265 assertions, 87 workbench checks and 32 runtime checks. Runtime verification used Windows 11 ARM64 in Parallels with x64 emulation. This does not establish operation on every Intel/AMD PC or physical pen tablet.
 
-[Publishing steps and current store costs](PUBLISHING.md) · [Interactive checklist](https://karim-ink.stonyvale1.chatgpt.site/publishing.html). The Microsoft and Mac App Store listings have not been submitted or approved.
+The **Mac 0.3.2 release** reports launching the packaged app with network access denied, running offline inference, and PDF, image and editable-file save/reopen checks. Read the linked release notes for the exact scope and remaining limits.
 
-Also available on [itch.io](https://12kareem2323-png.itch.io/karim-ink). [GitHub Pages mirror](https://12kareem2323-png.github.io/karim-ink/). The `karim-ink` repository contains the earlier SketchGlide releases and the Velin Windows previews.
+## Source and support
 
-Donations are optional and do not unlock features or buy a guaranteed support response. Payments go directly through [PayPal](https://paypal.me/KEldamaty); the app does not collect payment details.
+The repository contains [Swift/SwiftUI/AppKit/Metal source](macos/) and [C#/WPF source](windows/). Use the source tag matching your download when reproducing a release, and consult [BUILDING.md](BUILDING.md) for build guidance. See [CONTRIBUTING.md](CONTRIBUTING.md) for focused fixes and pull requests.
 
-[Store preparation kit](StoreSubmission/README.md) · [Free publishing options](Distribution/FREE-PUBLISHING-OPTIONS.md). Drafts require real account identities and package verification before submission.
+Original code and assets are **MIT licensed**; bundled models and dependencies keep their own [third-party notices](THIRD_PARTY_NOTICES.md). [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Help and feedback](SUPPORT.md)
 
-The public [SourceForge mirror](https://sourceforge.net/projects/karim-ink/) also offers Mac and Windows 0.2 Test downloads. Both anonymous downloads match GitHub checksums. [17 free publishing routes and copy-ready launch drafts](Distribution/FREE-PUBLISHING-OPTIONS.md) are included with the source.
+[itch.io listing](https://12kareem2323-png.itch.io/karim-ink) · [SourceForge listing](https://sourceforge.net/projects/karim-ink/) · [Release archive, including earlier SketchGlide builds](https://github.com/12kareem2323-png/karim-ink/releases). The GitHub release pages linked in the download table identify the current version and its files; check a mirror's version before downloading.
+
+The repository address remains `karim-ink` so existing links continue to work. The app is called **Velin**. Microsoft Store and Mac App Store listings have not been submitted or approved. [Publishing guidance](PUBLISHING.md) · [Publishing checklist](https://12kareem2323-png.github.io/karim-ink/publishing.html)
+
+[Optional PayPal support](https://paypal.me/KEldamaty) goes directly to Karim Eldamaty's public PayPal page. Donations do not unlock features or buy a guaranteed support response; the app does not collect payment details.

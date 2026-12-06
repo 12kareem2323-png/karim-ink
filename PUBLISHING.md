@@ -1,52 +1,40 @@
-# SketchGlide publishing checklist
+# Velin publishing checklist
 
-Made by Karim Eldamaty. Checked 12 October 2026. The app remains **0.2 Test**.
+Made by Karim Eldamaty. Publication links checked **6 December 2026**. The published builds are **Windows 1.0.0-test.6** and **Mac Offline Preview 0.3.2**; later development work is not a published download.
 
-## Public now
+## Official website and downloads
 
-- [GitHub Releases](https://github.com/12kareem2323-png/karim-ink/releases/tag/v0.2.0-test): Mac and Windows downloads, checksums, source and creator kit.
-- [itch.io](https://12kareem2323-png.itch.io/karim-ink): Mac and Windows software downloads.
-- [Website](https://karim-ink.stonyvale1.chatgpt.site/), with a [GitHub Pages mirror](https://12kareem2323-png.github.io/karim-ink/): remote hosting works when Karim's Mac is off.
-- [Custom Scoop bucket](https://github.com/12kareem2323-png/sketchglide-scoop): a pinned manifest for the complete Windows ZIP. Schema, checksum and archive contents are validated; actual Scoop installation/uninstallation remains untested. This is a developer-maintained bucket, not inclusion in Scoop's default buckets.
+- **Website:** [Velin on GitHub Pages](https://12kareem2323-png.github.io/karim-ink/). This is the canonical website and is hosted remotely.
+- **Windows:** [Test 6 release notes and checksums](https://github.com/12kareem2323-png/karim-ink/releases/tag/velin-windows-v1.0.0-test.6) · [Windows x64 ZIP](https://github.com/12kareem2323-png/karim-ink/releases/download/velin-windows-v1.0.0-test.6/Velin-1.0.0-test.6-Windows-x64.zip).
+- **Mac:** [Offline Preview 0.3.2 release notes and checksums](https://github.com/12kareem2323-png/karim-ink/releases/tag/velin-mac-v0.3.2-offline) · [Apple Silicon ZIP](https://github.com/12kareem2323-png/karim-ink/releases/download/velin-mac-v0.3.2-offline/Velin-Offline-Preview-0.3.2-macOS-arm64.zip).
+- **Project listings:** [itch.io](https://12kareem2323-png.itch.io/karim-ink/) and [SourceForge](https://sourceforge.net/projects/karim-ink/). A listing may retain an older title, screenshot or file. Check its exact version and checksum against the official GitHub release before treating it as current.
 
-These channels have no listing charge for this release. Optional AI usage, payment processing and any paid services have their own costs. No paid membership, certificate or advertising has been purchased.
+Both current downloads bundle **Qwen2.5 0.5B** for local assistant use. Windows and Mac have different feature sets and verification coverage. The Windows ZIP is unsigned; the Mac preview is ad hoc signed and unnotarized. [First-launch help and SHA-256 values](SUPPORT.md) · [Privacy](PRIVACY.md)
 
-## Microsoft Store — free registration in the new flow
+## Before publishing another build
 
-Microsoft currently offers **no registration fee** for Individual and Company accounts through its new onboarding entry point. Start at [storedeveloper.microsoft.com](https://storedeveloper.microsoft.com/); older Partner Center/Xbox/Visual Studio entry points may show the legacy fee flow. Follow Microsoft's current [account and verification instructions](https://learn.microsoft.com/en-us/windows/apps/publish/partner-center/open-a-developer-account?tabs=individual).
+1. Identify an immutable source commit and build each platform from that source. Preserve the existing published assets and tags.
+2. Test the actual packaged app: launch, drawing, save/reopen, exports and the included offline model. Record the OS, processor, runtime environment and limits. Tablet checks require the physical device and driver.
+3. Publish the correctly named ZIPs with checksums and release notes. Verify a fresh download against those checksums.
+4. Update the README, website, help, privacy wording, screenshots and mirror listings to the versions actually published. Use the Velin name and current icon; keep each screenshot labelled with its platform/build.
+5. Check the live pages and download buttons after deployment. Confirm that mirror downloads match the official files; an upload alone does not verify the listing's title or links.
 
-1. Create the suitable account and complete identity verification directly with Microsoft. A personal project generally uses Individual with a personal Microsoft account; do not use school/work sign-in for that account type.
-2. Reserve the app name. Obtain the exact package identity and publisher from Partner Center.
-3. Build a Store MSIX for the WPF x64 app. Include all runtime, inference/OCR resources and licence notices. The current portable ZIP is not a Store package.
-4. Test the packaged build on a physical Intel/AMD Windows 11 PC: launch, drawing, tablet pressure/eraser, copy/paste, local save/open, export, optional AI and updates/uninstall. Existing runtime QA used x64 emulation in a Windows ARM VM.
-5. Run Windows App Certification Kit and fix failures.
-6. Prepare accurate screenshots, features, privacy/support URLs, age rating and optional AI details.
-7. Submit for certification, respond to review and verify a fresh Store install. Submission alone is not approval.
+Windows Test 6 reports runtime checks in Windows 11 ARM64 under Parallels x64 emulation. Mac 0.3.2 reports packaged network-denied launch and offline inference checks, plus PDF, image and editable-file tests. Neither establishes universal hardware or tablet support. See the linked release notes for exact coverage.
 
-Microsoft signs approved MSIX/AppX Store packages. The separate MSI/EXE submission route requires a CA-trusted installer signature; our unsigned ZIP/Install.cmd is not that route. An outside-Store MSIX must be signed and trusted on users' devices. See [packaging a .NET desktop app](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/dotnet/package-app), [distribution paths](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/choose-distribution-path) and [MSIX signing](https://learn.microsoft.com/en-us/windows/msix/package/sign-msix-package-guide).
+## Microsoft Store and Mac App Store
 
-**Current state:** no Microsoft Store account or approved listing has been verified for this project. The source and checklist are ready; Store identity and packaged-build testing remain necessary.
+**Neither Store listing has been submitted or approved.** Direct GitHub or mirror publication does not create a Store listing. Check the providers' current account eligibility, fees and identity requirements rather than relying on older cost estimates.
 
-## Mac App Store and trusted direct Mac downloads — US$99/year
+For Microsoft Store, follow [Microsoft's account guidance](https://learn.microsoft.com/en-us/windows/apps/publish/partner-center/open-a-developer-account?tabs=individual), obtain the correct package identity, create a Store package and include runtime, model and licence resources. Test that package and run Windows App Certification Kit before submission. The portable ZIP is not a Store package. [Desktop packaging](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/dotnet/package-app) · [Distribution paths](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/choose-distribution-path) · [Signing guidance](https://learn.microsoft.com/en-us/windows/msix/package/sign-msix-package-guide)
 
-Apple Developer Program membership is **US$99 annually**, with local pricing shown during enrolment. A free Apple sign-in does not provide Developer ID distribution signing/notarization. See [Apple's membership requirements and price](https://developer.apple.com/help/account/membership/program-enrollment/).
+For Mac App Store, follow [Apple's membership requirements](https://developer.apple.com/help/account/membership/program-enrollment/) and prepare an appropriately sandboxed, signed Store build with accurate privacy and support information. Review file access, tablet input, credentials, optional services and payment links against [Apple's review rules](https://developer.apple.com/app-store/review/guidelines/). A preview ZIP is not a Store submission. Trusted direct Mac distribution requires the appropriate Developer ID signing and notarization process; these published previews are not notarized. [Mac distribution guidance](https://developer.apple.com/macos/distribution/)
 
-Apple review guideline 2.2 routes beta/Test apps through TestFlight. Keep the current 0.2 Test as a direct preview; prepare a production-quality version for the Mac App Store. The current generated Xcode configuration has sandboxing disabled and needs a Store-specific adaptation.
+After either Store approves a submission, verify a fresh installation from the Store before describing that route as available.
 
-1. Enrol under the correct legal identity and create the App Store Connect record.
-2. Prepare signing/provisioning and a separate appropriately sandboxed Store build.
-3. Test file access, tablet behaviour, credentials and optional integrations within that package.
-4. Prepare screenshots, privacy/support details, age rating and accurate features.
-5. Check optional donation/payment links against [Apple's review rules](https://developer.apple.com/app-store/review/guidelines/), submit and verify an approved fresh install.
+## Historical material and other channels
 
-For trusted downloads outside the Store, use Developer ID signing and notarization. The current Mac Test is ad hoc signed and unnotarized. No paid enrolment or certificate is available for this release. See [Mac distribution](https://developer.apple.com/macos/distribution/).
+[Release archive](https://github.com/12kareem2323-png/karim-ink/releases) includes earlier SketchGlide builds, setup helpers and creator material. Older promotional images, scripts and the SketchGlide Scoop bucket do not describe the current Velin downloads. Review and update any reused material before sharing it.
 
-## Other directories and promotion
+The [Store preparation kit](StoreSubmission/README.md) and [publishing route notes](Distribution/FREE-PUBLISHING-OPTIONS.md) are historical planning material, not proof of an approved listing, current fees or a validated installer. Product Hunt, AlternativeTo, MacUpdate, Show HN and WinGet are not advertised here as current distribution channels. Each would need its own verified account, submission requirements and package checks.
 
-Product Hunt, AlternativeTo, MacUpdate and Show HN have not been submitted. They need their own accounts or posting eligibility and accurate disclosures. WinGet needs a compatible validated manifest, unattended installation, the repository's contributor agreement and review; it is not currently listed there. Its repository does not accept our PowerShell setup scripts as an installer. See [WinGet submission](https://learn.microsoft.com/en-us/windows/package-manager/package/repository) and [repository policies](https://github.com/microsoft/winget-pkgs/blob/master/doc/Policies.md).
-
-Use the [creator kit](https://github.com/12kareem2323-png/karim-ink/releases/download/v0.2.0-test/SketchGlide-Creator-Kit.zip?v=af848eda) for five editable one-minute scripts/prompts, captions and subtitles. Its two silent edited promos are not AI-generated footage. Upload finished videos using [YouTube Studio](https://studio.youtube.com/), [TikTok Studio](https://www.tiktok.com/tiktokstudio) or [Instagram](https://www.instagram.com/). Review generated visuals and avoid claims of Store approval, universal tablet support or guaranteed 120 FPS.
-
-Use the [interactive website checklist](https://karim-ink.stonyvale1.chatgpt.site/publishing.html) to keep personal progress notes. It stores only checkbox marks in that browser and submits nothing to a store.
-
-The [Store preparation kit](StoreSubmission/README.md) provides listing drafts, original icons, required identity inputs and an MSIX preparation helper. The helper has not been executed or SDK-validated; no MSIX is provided. [Free publishing/discovery list](Distribution/FREE-PUBLISHING-OPTIONS.md) lists additional routes with their current requirements.
+The [website download-channel guide](https://12kareem2323-png.github.io/karim-ink/publishing.html) identifies the current releases, mirror listings and historical routes. It does not submit an app, upload a release or obtain Store approval.
