@@ -1,0 +1,27 @@
+.mini-main { max-width: 1060px; }
+.mini-intro, .desktop { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 14px 28px; }
+.mini-intro { padding-block: clamp(25px, 4.8vw, 58px) clamp(16px, 3vw, 31px); }
+.mini-intro h1 { margin-block: 8px 12px; font-size: clamp(3.65rem, 8.5vw, 7rem); }
+.pad { overflow: hidden; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+.toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 18px; padding: 10px 12px; }
+.toolbar[hidden] { display: none; }
+.palette, .tool-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.toolbar button { min-height: 44px; border: 1px solid var(--line); border-radius: 7px; padding-inline: .75rem; background: var(--bg); color: var(--text); font: inherit; cursor: pointer; }
+.toolbar button:disabled { opacity: .48; cursor: default; }
+.toolbar button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.toolbar .swatch { display: grid; place-items: center; width: 44px; padding: 0; }
+.swatch::before { content: ""; width: 19px; height: 19px; border: 1px solid #fff8ef; border-radius: 50%; background: var(--ink); }
+.graphite { --ink: #24313d; }
+.copper { --ink: #a23e25; }
+.blue { --ink: #2455a4; }
+.toolbar button[aria-pressed="true"], .toolbar #save:not(:disabled) { border-color: var(--accent); }
+canvas { display: block; width: 100%; height: auto; aspect-ratio: 9 / 5; background: #f7f1e8; touch-action: none; cursor: crosshair; }
+.desktop { padding-block: clamp(24px, 4vw, 49px); }
+.desktop h2 { margin-bottom: 8px; font-size: clamp(1.75rem, 4vw, 3rem); }
+.mini-downloads { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.no-script { padding: 10px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (forced-colors: active) {
+  .swatch::before { forced-color-adjust: none; }
+  .toolbar button[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -3px; }
+}

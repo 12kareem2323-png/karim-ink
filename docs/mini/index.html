@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#11100f">
+  <meta name="description" content="Try the Velin drawing pad online and download the full Velin app for Mac or Windows.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Velin Mini by Kareem — Try it online</title>
+  <link rel="canonical" href="https://12kareem2323-png.github.io/karim-ink/mini/">
+  <link rel="icon" href="../assets/velin-icon.png">
+  <link rel="stylesheet" href="../velin-studio.css">
+  <link rel="stylesheet" href="mini.css">
+  <script src="mini.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="shell site-header">
+    <a class="brand" href="../kareem/">
+      <img src="../assets/velin-icon.png" alt="" width="38" height="38">
+      <span>Velin <small>by Kareem</small></span>
+    </a>
+    <a class="nav-repo" href="../kareem/">Full app website</a>
+  </header>
+  <main class="shell mini-main" id="main">
+    <section class="mini-intro" aria-labelledby="title">
+      <div>
+        <p class="label">Try it in your browser</p>
+        <h1 id="title">Velin <em>Mini.</em></h1>
+        <p>Sketch with a mouse, finger, or stylus. Save your sketch as a PNG before closing the page.</p>
+      </div>
+      <a class="text-action" href="#desktop">Get the desktop app <span aria-hidden="true">↓</span></a>
+    </section>
+    <section class="pad" aria-label="Drawing pad">
+      <div class="toolbar" id="tools" hidden>
+        <div class="palette" role="group" aria-label="Ink colour">
+          <button type="button" class="swatch graphite" data-ink="#24313d" aria-label="Graphite" aria-pressed="true"></button>
+          <button type="button" class="swatch copper" data-ink="#a23e25" aria-label="Copper" aria-pressed="false"></button>
+          <button type="button" class="swatch blue" data-ink="#2455a4" aria-label="Blue" aria-pressed="false"></button>
+        </div>
+        <div class="tool-actions">
+          <button type="button" id="undo" disabled>Undo</button>
+          <button type="button" id="clear" disabled>Clear</button>
+          <button type="button" id="save" disabled>Save PNG</button>
+        </div>
+      </div>
+      <canvas id="board" width="1440" height="800" aria-label="Freehand drawing canvas"></canvas>
+      <p id="status" class="sr-only" role="status"></p>
+      <noscript><p class="no-script">Enable JavaScript to use the drawing pad. Desktop downloads are available below.</p></noscript>
+    </section>
+    <section class="desktop" id="desktop" aria-labelledby="desktop-title">
+      <div>
+        <h2 id="desktop-title">Get Velin for your computer.</h2>
+        <p>For PDF notebooks, editable boards, and the bundled offline assistant.</p>
+      </div>
+      <div class="mini-downloads">
+        <a class="button" href="https://github.com/12kareem2323-png/karim-ink/releases/download/velin-windows-v1.0.0-test.6/Velin-1.0.0-test.6-Windows-x64.zip">Windows ZIP</a>
+        <a class="button" href="https://github.com/12kareem2323-png/karim-ink/releases/download/velin-mac-v0.3.2-offline/Velin-Offline-Preview-0.3.2-macOS-arm64.zip">Mac ZIP</a>
+        <a href="../support.html">Setup help</a>
+      </div>
+    </section>
+  </main>
+  <footer class="shell footer"><p>Made by Karim Eldamaty.</p><a href="https://github.com/12kareem2323-png/karim-ink">GitHub</a></footer>
+</body>
+</html>

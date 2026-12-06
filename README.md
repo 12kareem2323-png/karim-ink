@@ -4,7 +4,7 @@
 
 A personal whiteboard and notebook **made by Karim Eldamaty**. Draw, write, make diagrams and keep editable notes in native Windows and Mac apps.
 
-[Website](https://12kareem2323-png.github.io/karim-ink/kareem/) · [Downloads](#download-velin) · [First-launch help](SUPPORT.md) · [Report a problem](https://github.com/12kareem2323-png/karim-ink/issues/new/choose)
+[Website](https://12kareem2323-png.github.io/karim-ink/kareem/) · [Try the browser drawing pad](https://12kareem2323-png.github.io/karim-ink/mini/) · [Downloads](#download-velin) · [First-launch help](SUPPORT.md) · [Report a problem](https://github.com/12kareem2323-png/karim-ink/issues/new/choose)
 
 ## See Velin
 
