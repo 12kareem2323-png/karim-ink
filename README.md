@@ -48,7 +48,7 @@ The repository contains [Swift/SwiftUI/AppKit/Metal source](macos/) and [C#/WPF 
 
 Original code and assets are **MIT licensed**; bundled models and dependencies keep their own [third-party notices](THIRD_PARTY_NOTICES.md). [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Help and feedback](SUPPORT.md)
 
-[itch.io listing](https://12kareem2323-png.itch.io/karim-ink) · [SourceForge listing](https://sourceforge.net/projects/karim-ink/) · [Release archive, including earlier SketchGlide builds](https://github.com/12kareem2323-png/karim-ink/releases). The GitHub release pages linked in the download table identify the current version and its files; check a mirror's version before downloading.
+[itch.io listing](https://12kareem2323-png.itch.io/karim-ink) · [SourceForge listing](https://sourceforge.net/projects/karim-ink/) · [Release archive, including earlier SketchGlide builds](https://github.com/12kareem2323-png/karim-ink/releases). Use the GitHub release pages in the download table for current ZIPs. The itch.io page shows older branding, and SourceForge's automatic download may select a Windows ZIP on Mac.
 
 The repository address remains `karim-ink` so existing links continue to work. The app is called **Velin** and the website is branded **Velin by Kareem**. Microsoft Store and Mac App Store listings have not been submitted or approved. [Publishing guidance](PUBLISHING.md) · [Publishing checklist](https://12kareem2323-png.github.io/karim-ink/publishing.html)
 
